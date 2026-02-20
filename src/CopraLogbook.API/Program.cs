@@ -1,0 +1,189 @@
+using System.Security.Claims;
+using System.Text;
+using System.Threading.RateLimiting;
+using CopraLogbook.API.Middleware;
+using CopraLogbook.Application.Interfaces;
+using CopraLogbook.Application.Validators;
+using CopraLogbook.Infrastructure.Data;
+using CopraLogbook.Infrastructure.Data.Interceptors;
+using CopraLogbook.Infrastructure.Services;
+using FluentValidation;
+using FluentValidation.AspNetCore;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using QuestPDF.Infrastructure;
+using Serilog;
+
+// ── QuestPDF community license ──
+QuestPDF.Settings.License = LicenseType.Community;
+
+// ── Serilog bootstrap ──
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .WriteTo.File("logs/copralogbook-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 30)
+    .Enrich.FromLogContext()
+    .CreateLogger();
+
+try
+{
+    var builder = WebApplication.CreateBuilder(args);
+    builder.Host.UseSerilog();
+
+    // ── Database ──
+    builder.Services.AddSingleton<SoftDeleteInterceptor>();
+    builder.Services.AddScoped<AuditInterceptor>(sp =>
+    {
+        var httpContextAccessor = sp.GetRequiredService<IHttpContextAccessor>();
+        return new AuditInterceptor(() =>
+        {
+            var user = httpContextAccessor.HttpContext?.User;
+            var claim = user?.FindFirst(ClaimTypes.NameIdentifier);
+            return claim is not null ? Guid.Parse(claim.Value) : null;
+        });
+    });
+
+    builder.Services.AddDbContext<AppDbContext>((sp, options) =>
+    {
+        options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection"));
+        options.AddInterceptors(
+            sp.GetRequiredService<AuditInterceptor>(),
+            sp.GetRequiredService<SoftDeleteInterceptor>());
+    });
+
+    // ── Authentication ──
+    var jwtSecret = builder.Configuration["Jwt:Secret"]
+        ?? throw new InvalidOperationException("JWT Secret is not configured in appsettings.json");
+    var key = Encoding.UTF8.GetBytes(jwtSecret);
+
+    builder.Services.AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    })
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(key),
+            ValidateIssuer = true,
+            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidateAudience = true,
+            ValidAudience = builder.Configuration["Jwt:Audience"],
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1)
+        };
+    });
+
+    builder.Services.AddAuthorization();
+    builder.Services.AddHttpContextAccessor();
+
+    // ── Services (DI) ──
+    builder.Services.AddScoped<IAuthService, AuthService>();
+    builder.Services.AddScoped<IUserService, UserService>();
+    builder.Services.AddScoped<ISellerService, SellerService>();
+    builder.Services.AddScoped<IPriceHistoryService, PriceHistoryService>();
+    builder.Services.AddScoped<ICreditService, CreditService>();
+    builder.Services.AddScoped<IPaymentService, PaymentService>();
+    builder.Services.AddScoped<ITransactionService, TransactionService>();
+    builder.Services.AddScoped<IInventoryService, InventoryService>();
+    builder.Services.AddScoped<IReportService, ReportService>();
+
+    // ── Validation ──
+    builder.Services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
+    builder.Services.AddFluentValidationAutoValidation();
+
+    // ── Controllers & OpenAPI ──
+    builder.Services.AddControllers();
+    builder.Services.AddEndpointsApiExplorer();
+    builder.Services.AddOpenApi();
+
+    // ── CORS ──
+    builder.Services.AddCors(options =>
+    {
+        options.AddPolicy("AllowFrontend", policy =>
+        {
+            policy.WithOrigins(
+                    builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+                    ?? ["http://localhost:5173"])
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials();
+        });
+    });
+
+    // ── Rate Limiting ──
+    builder.Services.AddRateLimiter(options =>
+    {
+        options.AddPolicy("AuthLimit", context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 10,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                }));
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    });
+
+    var app = builder.Build();
+
+    // ── Middleware Pipeline ──
+    app.UseMiddleware<ExceptionHandlerMiddleware>();
+    app.UseSerilogRequestLogging();
+
+    if (app.Environment.IsDevelopment())
+    {
+        app.MapOpenApi();
+    }
+
+    app.UseRateLimiter();
+    app.UseCors("AllowFrontend");
+    app.UseAuthentication();
+    app.UseAuthorization();
+    app.MapControllers();
+
+    // ── Auto-migrate & seed ──
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (db.Database.IsRelational())
+        {
+            // Clear stale migration lock left by a previous crashed process.
+            // This is safe for a single-instance local deployment.
+            try
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM \"__EFMigrationsLock\" WHERE 1=1");
+                Log.Debug("Cleared any stale EF migration lock rows");
+            }
+            catch
+            {
+                // Table may not exist yet on first run — ignore
+            }
+
+            await db.Database.MigrateAsync();
+        }
+        else
+        {
+            await db.Database.EnsureCreatedAsync();
+        }
+        await DbSeeder.SeedAsync(db);
+    }
+
+    Log.Information("Copra Logbook API starting on {Urls}", string.Join(", ", app.Urls));
+    await app.RunAsync();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Application terminated unexpectedly");
+}
+finally
+{
+    Log.CloseAndFlush();
+}
+
+// Make Program class accessible for WebApplicationFactory in integration tests
+public partial class Program { }

@@ -1,0 +1,87 @@
+using CopraLogbook.Application.DTOs;
+using FluentValidation;
+
+namespace CopraLogbook.Application.Validators;
+
+public class LoginRequestValidator : AbstractValidator<LoginRequest>
+{
+    public LoginRequestValidator()
+    {
+        RuleFor(x => x.Username).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(128);
+    }
+}
+
+public class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
+{
+    public CreateUserRequestValidator()
+    {
+        RuleFor(x => x.Username).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(128);
+        RuleFor(x => x.FullName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Role).NotEmpty().Must(r => r == "Admin" || r == "Cashier")
+            .WithMessage("Role must be 'Admin' or 'Cashier'.");
+    }
+}
+
+public class CreateSellerRequestValidator : AbstractValidator<CreateSellerRequest>
+{
+    public CreateSellerRequestValidator()
+    {
+        RuleFor(x => x.FullName).NotEmpty().MaximumLength(150);
+        RuleFor(x => x.Address).MaximumLength(300);
+        RuleFor(x => x.ContactNumber).MaximumLength(20);
+    }
+}
+
+public class UpdateSellerRequestValidator : AbstractValidator<UpdateSellerRequest>
+{
+    public UpdateSellerRequestValidator()
+    {
+        RuleFor(x => x.FullName).NotEmpty().MaximumLength(150);
+        RuleFor(x => x.Address).MaximumLength(300);
+        RuleFor(x => x.ContactNumber).MaximumLength(20);
+    }
+}
+
+public class CreateTransactionRequestValidator : AbstractValidator<CreateTransactionRequest>
+{
+    public CreateTransactionRequestValidator()
+    {
+        RuleFor(x => x.SellerId).NotEmpty();
+        RuleFor(x => x.Date).NotEmpty();
+        RuleFor(x => x.WeightKg).GreaterThan(0).WithMessage("Weight must be greater than 0.");
+        RuleFor(x => x.CreditAmount)
+            .GreaterThan(0).When(x => x.HasCredit)
+            .WithMessage("Credit amount must be greater than 0 when HasCredit is true.");
+    }
+}
+
+public class CreateCreditRequestValidator : AbstractValidator<CreateCreditRequest>
+{
+    public CreateCreditRequestValidator()
+    {
+        RuleFor(x => x.TransactionId).NotEmpty();
+        RuleFor(x => x.AmountBorrowed).GreaterThan(0).WithMessage("Amount borrowed must be greater than 0.");
+    }
+}
+
+public class CreatePaymentRequestValidator : AbstractValidator<CreatePaymentRequest>
+{
+    public CreatePaymentRequestValidator()
+    {
+        RuleFor(x => x.CreditId).NotEmpty();
+        RuleFor(x => x.PaymentDate).NotEmpty();
+        RuleFor(x => x.AmountPaid).GreaterThan(0).WithMessage("Payment amount must be greater than 0.");
+    }
+}
+
+public class SetPriceRequestValidator : AbstractValidator<SetPriceRequest>
+{
+    public SetPriceRequestValidator()
+    {
+        RuleFor(x => x.EffectiveDate).NotEmpty();
+        RuleFor(x => x.PricePerKg).GreaterThan(0).WithMessage("Price per kg must be greater than 0.");
+        RuleFor(x => x.Notes).MaximumLength(500);
+    }
+}

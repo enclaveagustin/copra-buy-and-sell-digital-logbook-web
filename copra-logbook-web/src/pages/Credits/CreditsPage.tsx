@@ -1,0 +1,391 @@
+import { useEffect, useState, useCallback } from 'react';
+import {
+  Table,
+  Button,
+  Select,
+  Modal,
+  Form,
+  InputNumber,
+  DatePicker,
+  Space,
+  message,
+  Typography,
+  Card,
+  Tag,
+  Descriptions,
+  Timeline,
+  Row,
+  Col,
+  Statistic,
+  Tooltip,
+} from 'antd';
+import { DollarOutlined, EyeOutlined, WarningOutlined, DownloadOutlined } from '@ant-design/icons';
+import { creditsApi, paymentsApi } from '../../services/endpoints';
+import type { Credit, Payment, CreatePaymentRequest } from '../../types';
+import type { ColumnsType } from 'antd/es/table';
+import dayjs from 'dayjs';
+import { exportToCsv } from '../../utils/exportCsv';
+
+const { Title, Text } = Typography;
+
+const statusColors: Record<string, string> = {
+  Unpaid: 'red',
+  Partial: 'orange',
+  Paid: 'green',
+};
+
+export default function CreditsPage() {
+  const [credits, setCredits] = useState<Credit[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string | undefined>(undefined);
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
+  const [payModalOpen, setPayModalOpen] = useState(false);
+  const [selectedCredit, setSelectedCredit] = useState<Credit | null>(null);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [paymentsLoading, setPaymentsLoading] = useState(false);
+  const [form] = Form.useForm();
+
+  const fetchCredits = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await creditsApi.getAll(statusFilter);
+      setCredits(data);
+    } catch {
+      message.error('Failed to load credits');
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter]);
+
+  useEffect(() => {
+    fetchCredits();
+  }, [fetchCredits]);
+
+  const fetchPayments = async (creditId: string) => {
+    setPaymentsLoading(true);
+    try {
+      const data = await paymentsApi.getByCreditId(creditId);
+      setPayments(data);
+    } catch {
+      message.error('Failed to load payments');
+    } finally {
+      setPaymentsLoading(false);
+    }
+  };
+
+  const openDetail = async (credit: Credit) => {
+    setSelectedCredit(credit);
+    setDetailModalOpen(true);
+    fetchPayments(credit.id);
+  };
+
+  const openPay = (credit: Credit) => {
+    setSelectedCredit(credit);
+    form.resetFields();
+    setPayModalOpen(true);
+  };
+
+  const handlePayment = async (values: { paymentDate: dayjs.Dayjs; amountPaid: number }) => {
+    if (!selectedCredit) return;
+    const req: CreatePaymentRequest = {
+      creditId: selectedCredit.id,
+      paymentDate: values.paymentDate.format('YYYY-MM-DD'),
+      amountPaid: values.amountPaid,
+    };
+    try {
+      await paymentsApi.create(req);
+      message.success('Payment recorded successfully');
+      setPayModalOpen(false);
+      fetchCredits();
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { detail?: string } } };
+      message.error(error.response?.data?.detail || 'Failed to record payment');
+    }
+  };
+
+  const columns: ColumnsType<Credit> = [
+    { title: 'Seller', dataIndex: 'sellerName', sorter: (a, b) => a.sellerName.localeCompare(b.sellerName) },
+    {
+      title: 'Borrowed',
+      dataIndex: 'amountBorrowed',
+      render: (val: number) => `₱${val.toFixed(2)}`,
+      align: 'right',
+    },
+    {
+      title: 'Interest',
+      dataIndex: 'interestAmount',
+      render: (val: number) => `₱${val.toFixed(2)}`,
+      align: 'right',
+    },
+    {
+      title: 'Total Due',
+      dataIndex: 'totalWithInterest',
+      render: (val: number) => `₱${val.toFixed(2)}`,
+      align: 'right',
+    },
+    {
+      title: 'Paid',
+      dataIndex: 'totalPaid',
+      render: (val: number) => `₱${val.toFixed(2)}`,
+      align: 'right',
+    },
+    {
+      title: 'Balance',
+      dataIndex: 'balanceRemaining',
+      render: (val: number) => (
+        <Text strong type={val > 0 ? 'danger' : 'success'}>
+          ₱{val.toFixed(2)}
+        </Text>
+      ),
+      align: 'right',
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      render: (val: string) => <Tag color={statusColors[val]}>{val}</Tag>,
+    },
+    {
+      title: 'Date',
+      dataIndex: 'createdAt',
+      render: (val: string) => dayjs(val).format('MMM D, YYYY'),
+      sorter: (a, b) => dayjs(a.createdAt).unix() - dayjs(b.createdAt).unix(),
+      defaultSortOrder: 'descend',
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      width: 160,
+      render: (_, record) => (
+        <Space>
+          <Button type="link" icon={<EyeOutlined />} onClick={() => openDetail(record)}>
+            Details
+          </Button>
+          {record.status !== 'Paid' && (
+            <Button type="link" icon={<DollarOutlined />} onClick={() => openPay(record)}>
+              Pay
+            </Button>
+          )}
+        </Space>
+      ),
+    },
+  ];
+
+  const handleExportCsv = () => {
+    exportToCsv(`credits_${dayjs().format('YYYY-MM-DD')}.csv`, credits, [
+      { key: 'sellerName', header: 'Seller' },
+      { key: 'amountBorrowed', header: 'Amount Borrowed', format: (v) => (v as number).toFixed(2) },
+      { key: 'interestAmount', header: 'Interest', format: (v) => (v as number).toFixed(2) },
+      { key: 'totalWithInterest', header: 'Total Due', format: (v) => (v as number).toFixed(2) },
+      { key: 'totalPaid', header: 'Total Paid', format: (v) => (v as number).toFixed(2) },
+      { key: 'balanceRemaining', header: 'Balance', format: (v) => (v as number).toFixed(2) },
+      { key: 'status', header: 'Status' },
+      { key: 'createdAt', header: 'Date', format: (v) => dayjs(v as string).format('YYYY-MM-DD') },
+    ]);
+    message.success(`Exported ${credits.length} credits`);
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <div>
+          <Title level={4} style={{ margin: 0, fontWeight: 700 }}>Credits / Utang</Title>
+          <Text type="secondary">Track seller credits and payment history</Text>
+        </div>
+        <Space>
+          <Tooltip title="Export credits to CSV">
+            <Button icon={<DownloadOutlined />} onClick={handleExportCsv} style={{ borderRadius: 8, height: 40 }}>
+              Export CSV
+            </Button>
+          </Tooltip>
+          <Select
+            placeholder="Filter by status"
+            allowClear
+            style={{ width: 160, borderRadius: 8 }}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={[
+              { value: 'Unpaid', label: 'Unpaid' },
+              { value: 'Partial', label: 'Partial' },
+              { value: 'Paid', label: 'Paid' },
+            ]}
+          />
+        </Space>
+      </div>
+
+      <Row gutter={16} style={{ marginBottom: 20 }}>
+        <Col xs={8}>
+          <Card styles={{ body: { padding: '16px 20px' } }} style={{ borderRadius: 12, borderLeft: '4px solid #f59e0b' }}>
+            <Statistic
+              title="Total Borrowed"
+              value={credits.reduce((s, c) => s + c.amountBorrowed, 0)}
+              precision={2}
+              prefix="₱"
+              valueStyle={{ color: '#f59e0b' }}
+            />
+          </Card>
+        </Col>
+        <Col xs={8}>
+          <Card styles={{ body: { padding: '16px 20px' } }} style={{ borderRadius: 12, borderLeft: '4px solid #ef4444' }}>
+            <Statistic
+              title="Outstanding Balance"
+              value={credits.reduce((s, c) => s + c.balanceRemaining, 0)}
+              precision={2}
+              prefix="₱"
+              valueStyle={{ color: '#ef4444' }}
+              suffix={<WarningOutlined />}
+            />
+          </Card>
+        </Col>
+        <Col xs={8}>
+          <Card styles={{ body: { padding: '16px 20px' } }} style={{ borderRadius: 12, borderLeft: '4px solid #10b981' }}>
+            <Statistic
+              title="Fully Paid"
+              value={credits.filter((c) => c.status === 'Paid').length}
+              suffix={`/ ${credits.length}`}
+              valueStyle={{ color: '#10b981' }}
+            />
+          </Card>
+        </Col>
+      </Row>
+
+      <Card styles={{ body: { padding: 20 } }} style={{ borderRadius: 12 }}>
+        <Table
+          rowKey="id"
+          columns={columns}
+          dataSource={credits}
+          loading={loading}
+          pagination={{ pageSize: 15, showSizeChanger: true, showTotal: (t) => `${t} credits` }}
+          summary={(data) => {
+            const totalBorrowed = data.reduce((s, r) => s + r.amountBorrowed, 0);
+            const totalBalance = data.reduce((s, r) => s + r.balanceRemaining, 0);
+            return (
+              <Table.Summary.Row style={{ background: '#fafafa' }}>
+                <Table.Summary.Cell index={0}><strong>Totals</strong></Table.Summary.Cell>
+                <Table.Summary.Cell index={1} align="right"><strong>₱{totalBorrowed.toFixed(2)}</strong></Table.Summary.Cell>
+                <Table.Summary.Cell index={2} colSpan={3} />
+                <Table.Summary.Cell index={5} align="right">
+                  <Text strong type="danger">₱{totalBalance.toFixed(2)}</Text>
+                </Table.Summary.Cell>
+                <Table.Summary.Cell index={6} colSpan={3} />
+              </Table.Summary.Row>
+            );
+          }}
+        />
+      </Card>
+
+      {/* Credit Detail Modal */}
+      <Modal
+        title="Credit Details"
+        open={detailModalOpen}
+        onCancel={() => setDetailModalOpen(false)}
+        footer={
+          selectedCredit?.status !== 'Paid' ? (
+            <Button type="primary" icon={<DollarOutlined />} onClick={() => { setDetailModalOpen(false); openPay(selectedCredit!); }}>
+              Record Payment
+            </Button>
+          ) : null
+        }
+        width={600}
+      >
+        {selectedCredit && (
+          <>
+            <Descriptions bordered column={2} size="small" style={{ marginBottom: 16 }}>
+              <Descriptions.Item label="Seller">{selectedCredit.sellerName}</Descriptions.Item>
+              <Descriptions.Item label="Status">
+                <Tag color={statusColors[selectedCredit.status]}>{selectedCredit.status}</Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label="Amount Borrowed">₱{selectedCredit.amountBorrowed.toFixed(2)}</Descriptions.Item>
+              <Descriptions.Item label="Interest (10%)">₱{selectedCredit.interestAmount.toFixed(2)}</Descriptions.Item>
+              <Descriptions.Item label="Total Due">₱{selectedCredit.totalWithInterest.toFixed(2)}</Descriptions.Item>
+              <Descriptions.Item label="Total Paid">₱{selectedCredit.totalPaid.toFixed(2)}</Descriptions.Item>
+              <Descriptions.Item label="Balance Remaining" span={2}>
+                <Text type={selectedCredit.balanceRemaining > 0 ? 'danger' : 'success'} strong>
+                  ₱{selectedCredit.balanceRemaining.toFixed(2)}
+                </Text>
+              </Descriptions.Item>
+            </Descriptions>
+
+            <Title level={5}>Payment History</Title>
+            {paymentsLoading ? (
+              <Text type="secondary">Loading...</Text>
+            ) : payments.length === 0 ? (
+              <Text type="secondary">No payments recorded yet.</Text>
+            ) : (
+              <Timeline
+                items={payments.map((p) => ({
+                  color: 'green',
+                  children: (
+                    <div>
+                      <Text strong>₱{p.amountPaid.toFixed(2)}</Text>
+                      <Text type="secondary"> — {dayjs(p.paymentDate).format('MMM D, YYYY')}</Text>
+                      <br />
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        Balance after: ₱{p.balanceRemaining.toFixed(2)}
+                      </Text>
+                    </div>
+                  ),
+                }))}
+              />
+            )}
+          </>
+        )}
+      </Modal>
+
+      {/* Record Payment Modal */}
+      <Modal
+        title={`Record Payment — ${selectedCredit?.sellerName}`}
+        open={payModalOpen}
+        onCancel={() => setPayModalOpen(false)}
+        footer={null}
+        destroyOnClose
+      >
+        {selectedCredit && (
+          <>
+            <Card size="small" style={{ marginBottom: 16, background: '#fff7e6' }}>
+              <Text>
+                Balance remaining: <Text strong type="danger">₱{selectedCredit.balanceRemaining.toFixed(2)}</Text>
+              </Text>
+            </Card>
+            <Form form={form} layout="vertical" onFinish={handlePayment}>
+              <Form.Item
+                name="paymentDate"
+                label="Payment Date"
+                rules={[{ required: true }]}
+                initialValue={dayjs()}
+              >
+                <DatePicker style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item
+                name="amountPaid"
+                label="Amount (₱)"
+                rules={[
+                  { required: true, message: 'Enter amount' },
+                  {
+                    validator: (_, value) =>
+                      value && value > selectedCredit.balanceRemaining
+                        ? Promise.reject('Amount exceeds balance')
+                        : Promise.resolve(),
+                  },
+                ]}
+              >
+                <InputNumber
+                  min={0.01}
+                  max={selectedCredit.balanceRemaining}
+                  precision={2}
+                  style={{ width: '100%' }}
+                  placeholder={`Max: ₱${selectedCredit.balanceRemaining.toFixed(2)}`}
+                />
+              </Form.Item>
+              <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+                <Space>
+                  <Button onClick={() => setPayModalOpen(false)}>Cancel</Button>
+                  <Button type="primary" htmlType="submit">Record Payment</Button>
+                </Space>
+              </Form.Item>
+            </Form>
+          </>
+        )}
+      </Modal>
+    </div>
+  );
+}

@@ -1,0 +1,12 @@
+﻿using Microsoft.Data.Sqlite;
+var conn = new SqliteConnection("Data Source=src/CopraLogbook.API/copralogbook.db");
+conn.Open();
+var cmd = conn.CreateCommand();
+cmd.CommandText = "SELECT * FROM __EFMigrationsLock";
+var reader = cmd.ExecuteReader();
+while (reader.Read()) Console.WriteLine($"Lock: Id={reader[0]}, Ts={reader[1]}");
+reader.Close();
+cmd.CommandText = "DELETE FROM __EFMigrationsLock";
+var rows = cmd.ExecuteNonQuery();
+Console.WriteLine($"Deleted {rows} lock row(s)");
+conn.Close();

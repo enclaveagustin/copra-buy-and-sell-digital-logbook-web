@@ -1,0 +1,126 @@
+import api from './api';
+import type {
+  LoginRequest,
+  LoginResponse,
+  Seller,
+  CreateSellerRequest,
+  UpdateSellerRequest,
+  Transaction,
+  CreateTransactionRequest,
+  Credit,
+  CreateCreditRequest,
+  Payment,
+  CreatePaymentRequest,
+  PriceHistory,
+  SetPriceRequest,
+  InventorySummary,
+  User,
+  CreateUserRequest,
+  PagedResponse,
+} from '../types';
+
+// Helper to unwrap paginated response into items array
+function unwrapPaged<T>(response: { data: PagedResponse<T> }): T[] {
+  return response.data.items;
+}
+
+// ─── Auth ───────────────────────────────────────────────
+export const authApi = {
+  login: (data: LoginRequest) => api.post<LoginResponse>('/auth/login', data),
+  refresh: () => api.post<LoginResponse>('/auth/refresh'),
+  logout: () => api.post('/auth/logout'),
+};
+
+// ─── Sellers ────────────────────────────────────────────
+export const sellersApi = {
+  getAll: async (search?: string): Promise<Seller[]> => {
+    const res = await api.get<PagedResponse<Seller>>('/sellers', {
+      params: { page: 1, pageSize: 1000, search: search || undefined },
+    });
+    return unwrapPaged(res);
+  },
+  getById: (id: string) => api.get<Seller>(`/sellers/${id}`),
+  create: (data: CreateSellerRequest) => api.post<Seller>('/sellers', data),
+  update: (id: string, data: UpdateSellerRequest) => api.put<Seller>(`/sellers/${id}`, data),
+  delete: (id: string) => api.delete(`/sellers/${id}`),
+};
+
+// ─── Transactions ───────────────────────────────────────
+export const transactionsApi = {
+  getAll: async (sellerId?: string, from?: string, to?: string): Promise<Transaction[]> => {
+    const res = await api.get<PagedResponse<Transaction>>('/transactions', {
+      params: { page: 1, pageSize: 1000, sellerId, fromDate: from, toDate: to },
+    });
+    return unwrapPaged(res);
+  },
+  getById: (id: string) => api.get<Transaction>(`/transactions/${id}`),
+  create: (data: CreateTransactionRequest) => api.post<Transaction>('/transactions', data),
+  uploadSignature: (id: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post(`/transactions/${id}/signature`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  uploadSignatureBase64: (id: string, base64: string) =>
+    api.post(`/transactions/${id}/signature/base64`, { signatureBase64: base64 }),
+};
+
+// ─── Credits ────────────────────────────────────────────
+export const creditsApi = {
+  getAll: async (status?: string): Promise<Credit[]> => {
+    const res = await api.get<PagedResponse<Credit>>('/credits', {
+      params: { page: 1, pageSize: 1000, status: status || undefined },
+    });
+    return unwrapPaged(res);
+  },
+  getById: (id: string) => api.get<Credit>(`/credits/${id}`),
+  create: (data: CreateCreditRequest) => api.post<Credit>('/credits', data),
+};
+
+// ─── Payments ───────────────────────────────────────────
+export const paymentsApi = {
+  getByCreditId: async (creditId: string): Promise<Payment[]> => {
+    const res = await api.get<PagedResponse<Payment>>(`/payments/by-credit/${creditId}`, {
+      params: { page: 1, pageSize: 1000 },
+    });
+    return unwrapPaged(res);
+  },
+  create: (data: CreatePaymentRequest) => api.post<Payment>('/payments', data),
+};
+
+// ─── Price History ──────────────────────────────────────
+export const priceHistoryApi = {
+  getAll: async (): Promise<PriceHistory[]> => {
+    const res = await api.get<PagedResponse<PriceHistory>>('/pricehistory', {
+      params: { page: 1, pageSize: 1000 },
+    });
+    return unwrapPaged(res);
+  },
+  getCurrent: () => api.get<PriceHistory>('/pricehistory/current'),
+  setPrice: (data: SetPriceRequest) => api.post<PriceHistory>('/pricehistory', data),
+};
+
+// ─── Inventory ──────────────────────────────────────────
+export const inventoryApi = {
+  getSummary: async (period?: string, date?: string): Promise<InventorySummary> => {
+    const res = await api.get<InventorySummary>('/inventory/summary', {
+      params: { period: period || 'daily', date: date || undefined },
+    });
+    return res.data;
+  },
+};
+
+// ─── Users ──────────────────────────────────────────────
+export const usersApi = {
+  getAll: async (): Promise<User[]> => {
+    const res = await api.get<PagedResponse<User>>('/users', {
+      params: { page: 1, pageSize: 1000 },
+    });
+    return unwrapPaged(res);
+  },
+  getById: (id: string) => api.get<User>(`/users/${id}`),
+  create: (data: CreateUserRequest) => api.post<User>('/users', data),
+  toggleLock: (id: string) => api.patch(`/users/${id}/toggle-lock`),
+  delete: (id: string) => api.delete(`/users/${id}`),
+};

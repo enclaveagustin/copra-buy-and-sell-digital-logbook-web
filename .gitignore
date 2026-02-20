@@ -1,0 +1,33 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+*.cache
+*.vs/
+.vscode/
+
+## Database
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+
+## Logs
+logs/
+
+## Signatures
+signatures/
+
+## OS
+Thumbs.db
+.DS_Store
+
+## Publish output
+publish/
+
+## Node (for future React frontend)
+node_modules/
+dist/
+.env
+.env.local

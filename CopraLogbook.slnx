@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CopraLogbook.API/CopraLogbook.API.csproj" />
+    <Project Path="src/CopraLogbook.Application/CopraLogbook.Application.csproj" />
+    <Project Path="src/CopraLogbook.Domain/CopraLogbook.Domain.csproj" />
+    <Project Path="src/CopraLogbook.Infrastructure/CopraLogbook.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CopraLogbook.UnitTests/CopraLogbook.UnitTests.csproj" />
+    <Project Path="tests/CopraLogbook.IntegrationTests/CopraLogbook.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

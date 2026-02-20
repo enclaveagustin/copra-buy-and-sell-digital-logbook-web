@@ -1,0 +1,6 @@
+@CopraLogbook.API_HostAddress = http://localhost:5058
+
+GET {{CopraLogbook.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
