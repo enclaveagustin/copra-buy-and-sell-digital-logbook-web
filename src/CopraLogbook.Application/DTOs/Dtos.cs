@@ -11,23 +11,29 @@ public record UpdateUserRequest(string FullName, string? Password, string Role);
 public record UserResponse(Guid Id, string Username, string FullName, string Role, bool IsLocked, DateTime CreatedAt);
 
 // ──── Seller ────
-public record CreateSellerRequest(string FullName, string? Address, string? ContactNumber);
-public record UpdateSellerRequest(string FullName, string? Address, string? ContactNumber);
-public record SellerResponse(Guid Id, string FullName, string? Address, string? ContactNumber, DateTime CreatedAt);
+public record CreateSellerRequest(string FullName, string? Address, string? ContactNumber, string Type = "Seller", string? LogbookPageNumber = null);
+public record UpdateSellerRequest(string FullName, string? Address, string? ContactNumber, string Type, string? LogbookPageNumber);
+public record SellerResponse(Guid Id, string FullName, string? Address, string? ContactNumber, string Type, string? LogbookPageNumber, DateTime CreatedAt);
+public record SellerProfileResponse(
+    Guid Id, string FullName, string? Address, string? ContactNumber, string Type, string? LogbookPageNumber, DateTime CreatedAt,
+    IReadOnlyList<TransactionResponse> Transactions,
+    IReadOnlyList<CreditResponse> Credits,
+    decimal TotalWeightSold, decimal TotalAmountEarned, decimal TotalBorrowed, decimal TotalPaid, decimal OutstandingBalance);
 
 // ──── Transaction ────
-public record CreateTransactionRequest(Guid SellerId, DateTime Date, decimal WeightKg, bool HasCredit, decimal? CreditAmount);
+public record CreateTransactionRequest(Guid SellerId, DateTime Date, decimal WeightKg, bool HasCredit, decimal? CreditAmount, string? Notes = null);
 public record TransactionResponse(
     Guid Id, Guid SellerId, string SellerName, DateTime Date,
     decimal WeightKg, decimal PricePerKg, decimal TotalAmount,
-    bool HasCredit, string? SignaturePath, DateTime CreatedAt);
+    bool HasCredit, string? SignaturePath, string? Notes, DateTime CreatedAt);
 
 // ──── Credit ────
-public record CreateCreditRequest(Guid TransactionId, decimal AmountBorrowed, string? Remarks);
+public record CreateCreditRequest(Guid SellerId, Guid? TransactionId, DateTime DateIssued, decimal AmountBorrowed, string? Remarks, bool IsFinancing = false);
+public record CreateFinancingRequest(Guid SellerId, DateTime DateIssued, decimal AmountBorrowed, string? Remarks);  // Standalone loan
 public record CreditResponse(
-    Guid Id, Guid TransactionId, string SellerName,
-    decimal AmountBorrowed, decimal InterestRate, decimal InterestAmount,
-    decimal TotalWithInterest, string Status, string? Remarks,
+    Guid Id, Guid SellerId, Guid? TransactionId, string SellerName,
+    DateTime DateIssued, decimal AmountBorrowed, decimal InterestRate, decimal InterestAmount,
+    decimal TotalWithInterest, string Status, string? Remarks, bool IsFinancing,
     decimal TotalPaid, decimal BalanceRemaining, DateTime CreatedAt);
 
 // ──── Payment ────

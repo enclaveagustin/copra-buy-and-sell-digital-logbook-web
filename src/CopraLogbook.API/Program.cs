@@ -141,9 +141,17 @@ try
 
     app.UseRateLimiter();
     app.UseCors("AllowFrontend");
+    
+    // Serve static files from wwwroot (React frontend)
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+    
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapControllers();
+    
+    // Fallback to index.html for SPA routing (must be after MapControllers)
+    app.MapFallbackToFile("index.html");
 
     // ── Auto-migrate & seed ──
     using (var scope = app.Services.CreateScope())

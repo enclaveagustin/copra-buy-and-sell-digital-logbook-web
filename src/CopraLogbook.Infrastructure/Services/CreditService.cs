@@ -14,36 +14,51 @@ public class CreditService : ICreditService
 
     public CreditService(AppDbContext db) => _db = db;
 
-    public async Task<PagedResponse<CreditResponse>> GetAllAsync(PagedRequest request, string? status = null)
+    public async Task<PagedResponse<CreditResponse>> GetAllAsync(PagedRequest request, string? status = null, bool? isFinancing = null)
     {
         var query = _db.Credits
-            .Include(c => c.Transaction).ThenInclude(t => t!.Seller)
+            .Include(c => c.Seller)
+            .Include(c => c.Transaction)
             .Include(c => c.Payments)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<CreditStatus>(status, true, out var statusEnum))
             query = query.Where(c => c.Status == statusEnum);
 
+        if (isFinancing.HasValue)
+            query = query.Where(c => c.IsFinancing == isFinancing.Value);
+
         if (!string.IsNullOrWhiteSpace(request.Search))
-            query = query.Where(c => c.Transaction!.Seller!.FullName.Contains(request.Search));
+            query = query.Where(c => c.Seller!.FullName.Contains(request.Search));
 
         var total = await query.CountAsync();
         var items = await query
-            .OrderByDescending(c => c.CreatedAt)
+            .OrderByDescending(c => c.DateIssued)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync();
 
-        var responses = items.Select(c =>
-        {
-            var totalPaid = c.Payments.Sum(p => p.AmountPaid);
-            var balance = c.TotalWithInterest - totalPaid;
-            return new CreditResponse(
-                c.Id, c.TransactionId, c.Transaction?.Seller?.FullName ?? "Unknown",
-                c.AmountBorrowed, c.InterestRate, c.InterestAmount,
-                c.TotalWithInterest, c.Status.ToString(), c.Remarks,
-                totalPaid, balance, c.CreatedAt);
-        }).ToList();
+        var responses = items.Select(MapToResponse).ToList();
+
+        return new PagedResponse<CreditResponse>(responses, total, request.Page, request.PageSize);
+    }
+
+    public async Task<PagedResponse<CreditResponse>> GetBySellerAsync(Guid sellerId, PagedRequest request)
+    {
+        var query = _db.Credits
+            .Include(c => c.Seller)
+            .Include(c => c.Transaction)
+            .Include(c => c.Payments)
+            .Where(c => c.SellerId == sellerId);
+
+        var total = await query.CountAsync();
+        var items = await query
+            .OrderByDescending(c => c.DateIssued)
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToListAsync();
+
+        var responses = items.Select(MapToResponse).ToList();
 
         return new PagedResponse<CreditResponse>(responses, total, request.Page, request.PageSize);
     }
@@ -51,58 +66,103 @@ public class CreditService : ICreditService
     public async Task<CreditResponse> GetByIdAsync(Guid id)
     {
         var c = await _db.Credits
-            .Include(c => c.Transaction).ThenInclude(t => t!.Seller)
+            .Include(c => c.Seller)
+            .Include(c => c.Transaction)
             .Include(c => c.Payments)
             .FirstOrDefaultAsync(c => c.Id == id)
             ?? throw new EntityNotFoundException("Credit", id);
 
-        var totalPaid = c.Payments.Sum(p => p.AmountPaid);
-        var balance = c.TotalWithInterest - totalPaid;
-
-        return new CreditResponse(
-            c.Id, c.TransactionId, c.Transaction?.Seller?.FullName ?? "Unknown",
-            c.AmountBorrowed, c.InterestRate, c.InterestAmount,
-            c.TotalWithInterest, c.Status.ToString(), c.Remarks,
-            totalPaid, balance, c.CreatedAt);
+        return MapToResponse(c);
     }
 
     public async Task<CreditResponse> CreateAsync(CreateCreditRequest request, Guid userId)
     {
-        // Verify transaction exists
-        var transaction = await _db.Transactions.Include(t => t.Seller)
-            .FirstOrDefaultAsync(t => t.Id == request.TransactionId)
-            ?? throw new EntityNotFoundException("Transaction", request.TransactionId);
+        // Verify seller exists
+        var seller = await _db.Sellers.FindAsync(request.SellerId)
+            ?? throw new EntityNotFoundException("Seller", request.SellerId);
 
-        // Verify no credit exists already for this transaction
-        if (await _db.Credits.AnyAsync(c => c.TransactionId == request.TransactionId))
-            throw new BusinessRuleException("A credit record already exists for this transaction.");
+        Transaction? transaction = null;
+        
+        // If TransactionId provided, verify and validate
+        if (request.TransactionId.HasValue)
+        {
+            transaction = await _db.Transactions.FindAsync(request.TransactionId.Value)
+                ?? throw new EntityNotFoundException("Transaction", request.TransactionId.Value);
 
-        // Verify amount doesn't exceed transaction total
-        if (request.AmountBorrowed > transaction.TotalAmount)
-            throw new BusinessRuleException("Credit amount cannot exceed the transaction total amount.");
+            // Verify no credit exists already for this transaction
+            if (await _db.Credits.AnyAsync(c => c.TransactionId == request.TransactionId))
+                throw new BusinessRuleException("A credit record already exists for this transaction.");
+
+            // Verify amount doesn't exceed transaction total
+            if (request.AmountBorrowed > transaction.TotalAmount)
+                throw new BusinessRuleException("Credit amount cannot exceed the transaction total amount.");
+        }
 
         var credit = new Credit
         {
+            SellerId = request.SellerId,
             TransactionId = request.TransactionId,
+            DateIssued = request.DateIssued,
             AmountBorrowed = request.AmountBorrowed,
             Remarks = request.Remarks,
+            IsFinancing = request.IsFinancing,
             CreatedBy = userId
         };
 
-        // Auto-compute 10% interest
         credit.ComputeInterest();
 
         _db.Credits.Add(credit);
 
-        // Update transaction flag
-        transaction.HasCredit = true;
+        // Update transaction flag if applicable
+        if (transaction != null)
+            transaction.HasCredit = true;
 
         await _db.SaveChangesAsync();
 
         return new CreditResponse(
-            credit.Id, credit.TransactionId, transaction.Seller?.FullName ?? "Unknown",
-            credit.AmountBorrowed, credit.InterestRate, credit.InterestAmount,
-            credit.TotalWithInterest, credit.Status.ToString(), credit.Remarks,
+            credit.Id, credit.SellerId, credit.TransactionId, seller.FullName,
+            credit.DateIssued, credit.AmountBorrowed, credit.InterestRate, credit.InterestAmount,
+            credit.TotalWithInterest, credit.Status.ToString(), credit.Remarks, credit.IsFinancing,
             0m, credit.TotalWithInterest, credit.CreatedAt);
+    }
+
+    public async Task<CreditResponse> CreateFinancingAsync(CreateFinancingRequest request, Guid userId)
+    {
+        // Verify seller exists
+        var seller = await _db.Sellers.FindAsync(request.SellerId)
+            ?? throw new EntityNotFoundException("Seller", request.SellerId);
+
+        var credit = new Credit
+        {
+            SellerId = request.SellerId,
+            TransactionId = null,
+            DateIssued = request.DateIssued,
+            AmountBorrowed = request.AmountBorrowed,
+            Remarks = request.Remarks,
+            IsFinancing = true,
+            CreatedBy = userId
+        };
+
+        credit.ComputeInterest();
+
+        _db.Credits.Add(credit);
+        await _db.SaveChangesAsync();
+
+        return new CreditResponse(
+            credit.Id, credit.SellerId, null, seller.FullName,
+            credit.DateIssued, credit.AmountBorrowed, credit.InterestRate, credit.InterestAmount,
+            credit.TotalWithInterest, credit.Status.ToString(), credit.Remarks, credit.IsFinancing,
+            0m, credit.TotalWithInterest, credit.CreatedAt);
+    }
+
+    private static CreditResponse MapToResponse(Credit c)
+    {
+        var totalPaid = c.Payments.Sum(p => p.AmountPaid);
+        var balance = c.TotalWithInterest - totalPaid;
+        return new CreditResponse(
+            c.Id, c.SellerId, c.TransactionId, c.Seller?.FullName ?? "Unknown",
+            c.DateIssued, c.AmountBorrowed, c.InterestRate, c.InterestAmount,
+            c.TotalWithInterest, c.Status.ToString(), c.Remarks, c.IsFinancing,
+            totalPaid, balance, c.CreatedAt);
     }
 }

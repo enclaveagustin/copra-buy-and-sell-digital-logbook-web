@@ -17,24 +17,42 @@ export interface AuthUser {
 }
 
 // ─── Seller ─────────────────────────────────────────────
+export type SellerType = 'Seller' | 'Koprasero' | 'Partidaryo';
+
 export interface Seller {
   id: string;
   fullName: string;
   address: string;
   contactNumber: string;
+  type: SellerType;
+  logbookPageNumber: string | null;
   createdAt: string;
 }
 
 export interface CreateSellerRequest {
   fullName: string;
-  address: string;
-  contactNumber: string;
+  address?: string;
+  contactNumber?: string;
+  type?: SellerType;
+  logbookPageNumber?: string;
 }
 
 export interface UpdateSellerRequest {
   fullName: string;
-  address: string;
-  contactNumber: string;
+  address?: string;
+  contactNumber?: string;
+  type: SellerType;
+  logbookPageNumber?: string;
+}
+
+export interface SellerProfile extends Seller {
+  transactions: Transaction[];
+  credits: Credit[];
+  totalWeightSold: number;
+  totalAmountEarned: number;
+  totalBorrowed: number;
+  totalPaid: number;
+  outstandingBalance: number;
 }
 
 // ─── Transaction ────────────────────────────────────────
@@ -48,6 +66,7 @@ export interface Transaction {
   totalAmount: number;
   signaturePath: string | null;
   hasCredit: boolean;
+  notes: string | null;
   createdAt: string;
 }
 
@@ -57,6 +76,7 @@ export interface CreateTransactionRequest {
   weightKg: number;
   hasCredit: boolean;
   creditAmount?: number;
+  notes?: string;
 }
 
 // ─── Credit ─────────────────────────────────────────────
@@ -64,21 +84,34 @@ export type CreditStatus = 'Unpaid' | 'Partial' | 'Paid';
 
 export interface Credit {
   id: string;
-  transactionId: string;
+  sellerId: string;
+  transactionId: string | null;
   sellerName: string;
+  dateIssued: string;
   amountBorrowed: number;
   interestRate: number;
   interestAmount: number;
   totalWithInterest: number;
   status: CreditStatus;
   remarks: string | null;
+  isFinancing: boolean;
   totalPaid: number;
   balanceRemaining: number;
   createdAt: string;
 }
 
 export interface CreateCreditRequest {
-  transactionId: string;
+  sellerId: string;
+  transactionId?: string;
+  dateIssued: string;
+  amountBorrowed: number;
+  remarks?: string;
+  isFinancing?: boolean;
+}
+
+export interface CreateFinancingRequest {
+  sellerId: string;
+  dateIssued: string;
   amountBorrowed: number;
   remarks?: string;
 }

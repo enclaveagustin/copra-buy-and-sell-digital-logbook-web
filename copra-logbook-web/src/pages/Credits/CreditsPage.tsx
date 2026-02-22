@@ -18,10 +18,12 @@ import {
   Col,
   Statistic,
   Tooltip,
+  Tabs,
+  Input,
 } from 'antd';
-import { DollarOutlined, EyeOutlined, WarningOutlined, DownloadOutlined } from '@ant-design/icons';
-import { creditsApi, paymentsApi } from '../../services/endpoints';
-import type { Credit, Payment, CreatePaymentRequest } from '../../types';
+import { DollarOutlined, EyeOutlined, WarningOutlined, DownloadOutlined, PlusOutlined, BankOutlined } from '@ant-design/icons';
+import { creditsApi, paymentsApi, sellersApi } from '../../services/endpoints';
+import type { Credit, Payment, CreatePaymentRequest, CreateFinancingRequest, Seller } from '../../types';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { exportToCsv } from '../../utils/exportCsv';
@@ -36,14 +38,23 @@ const statusColors: Record<string, string> = {
 
 export default function CreditsPage() {
   const [credits, setCredits] = useState<Credit[]>([]);
+  const [sellers, setSellers] = useState<Seller[]>([]);
   const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string | undefined>(undefined);
+  const [typeFilter, setTypeFilter] = useState<string>('all'); // 'all', 'transaction', 'financing'
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [payModalOpen, setPayModalOpen] = useState(false);
+  const [financingModalOpen, setFinancingModalOpen] = useState(false);
   const [selectedCredit, setSelectedCredit] = useState<Credit | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
   const [form] = Form.useForm();
+  const [financingForm] = Form.useForm();
+
+  // Fetch sellers for the financing dropdown
+  useEffect(() => {
+    sellersApi.getAll().then(setSellers).catch(() => {});
+  }, []);
 
   const fetchCredits = useCallback(async () => {
     setLoading(true);
@@ -60,6 +71,13 @@ export default function CreditsPage() {
   useEffect(() => {
     fetchCredits();
   }, [fetchCredits]);
+
+  // Filter credits by type
+  const filteredCredits = credits.filter((c) => {
+    if (typeFilter === 'transaction') return !c.isFinancing;
+    if (typeFilter === 'financing') return c.isFinancing;
+    return true;
+  });
 
   const fetchPayments = async (creditId: string) => {
     setPaymentsLoading(true);
@@ -85,6 +103,30 @@ export default function CreditsPage() {
     setPayModalOpen(true);
   };
 
+  const openFinancing = () => {
+    financingForm.resetFields();
+    financingForm.setFieldsValue({ dateIssued: dayjs() });
+    setFinancingModalOpen(true);
+  };
+
+  const handleAddFinancing = async (values: { sellerId: string; dateIssued: dayjs.Dayjs; amountBorrowed: number; remarks?: string }) => {
+    const req: CreateFinancingRequest = {
+      sellerId: values.sellerId,
+      dateIssued: values.dateIssued.format('YYYY-MM-DD'),
+      amountBorrowed: values.amountBorrowed,
+      remarks: values.remarks,
+    };
+    try {
+      await creditsApi.createFinancing(req);
+      message.success('Financing/loan recorded successfully');
+      setFinancingModalOpen(false);
+      fetchCredits();
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { detail?: string } } };
+      message.error(error.response?.data?.detail || 'Failed to create financing');
+    }
+  };
+
   const handlePayment = async (values: { paymentDate: dayjs.Dayjs; amountPaid: number }) => {
     if (!selectedCredit) return;
     const req: CreatePaymentRequest = {
@@ -105,6 +147,21 @@ export default function CreditsPage() {
 
   const columns: ColumnsType<Credit> = [
     { title: 'Seller', dataIndex: 'sellerName', sorter: (a, b) => a.sellerName.localeCompare(b.sellerName) },
+    {
+      title: 'Type',
+      key: 'type',
+      width: 120,
+      render: (_, record) => (
+        <Tag color={record.isFinancing ? 'purple' : 'blue'}>
+          {record.isFinancing ? 'Financing' : 'Transaction'}
+        </Tag>
+      ),
+      filters: [
+        { text: 'Transaction', value: false },
+        { text: 'Financing', value: true },
+      ],
+      onFilter: (value, record) => record.isFinancing === value,
+    },
     {
       title: 'Borrowed',
       dataIndex: 'amountBorrowed',
@@ -171,8 +228,9 @@ export default function CreditsPage() {
   ];
 
   const handleExportCsv = () => {
-    exportToCsv(`credits_${dayjs().format('YYYY-MM-DD')}.csv`, credits, [
+    exportToCsv(`credits_${dayjs().format('YYYY-MM-DD')}.csv`, filteredCredits, [
       { key: 'sellerName', header: 'Seller' },
+      { key: 'isFinancing', header: 'Type', format: (v) => v ? 'Financing' : 'Transaction' },
       { key: 'amountBorrowed', header: 'Amount Borrowed', format: (v) => (v as number).toFixed(2) },
       { key: 'interestAmount', header: 'Interest', format: (v) => (v as number).toFixed(2) },
       { key: 'totalWithInterest', header: 'Total Due', format: (v) => (v as number).toFixed(2) },
@@ -181,7 +239,7 @@ export default function CreditsPage() {
       { key: 'status', header: 'Status' },
       { key: 'createdAt', header: 'Date', format: (v) => dayjs(v as string).format('YYYY-MM-DD') },
     ]);
-    message.success(`Exported ${credits.length} credits`);
+    message.success(`Exported ${filteredCredits.length} credits`);
   };
 
   return (
@@ -189,9 +247,12 @@ export default function CreditsPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
         <div>
           <Title level={4} style={{ margin: 0, fontWeight: 700 }}>Credits / Utang</Title>
-          <Text type="secondary">Track seller credits and payment history</Text>
+          <Text type="secondary">Track seller credits, loans, and payment history</Text>
         </div>
         <Space>
+          <Button type="primary" icon={<PlusOutlined />} onClick={openFinancing} style={{ borderRadius: 8, height: 40 }}>
+            Add Financing
+          </Button>
           <Tooltip title="Export credits to CSV">
             <Button icon={<DownloadOutlined />} onClick={handleExportCsv} style={{ borderRadius: 8, height: 40 }}>
               Export CSV
@@ -211,6 +272,27 @@ export default function CreditsPage() {
           />
         </Space>
       </div>
+
+      <Tabs
+        activeKey={typeFilter}
+        onChange={setTypeFilter}
+        style={{ marginBottom: 16 }}
+        items={[
+          {
+            key: 'all',
+            label: `All (${credits.length})`,
+            icon: <BankOutlined />,
+          },
+          {
+            key: 'transaction',
+            label: `From Transactions (${credits.filter(c => !c.isFinancing).length})`,
+          },
+          {
+            key: 'financing',
+            label: `Standalone Loans (${credits.filter(c => c.isFinancing).length})`,
+          },
+        ]}
+      />
 
       <Row gutter={16} style={{ marginBottom: 20 }}>
         <Col xs={8}>
@@ -252,7 +334,7 @@ export default function CreditsPage() {
         <Table
           rowKey="id"
           columns={columns}
-          dataSource={credits}
+          dataSource={filteredCredits}
           loading={loading}
           pagination={{ pageSize: 15, showSizeChanger: true, showTotal: (t) => `${t} credits` }}
           summary={(data) => {
@@ -261,12 +343,13 @@ export default function CreditsPage() {
             return (
               <Table.Summary.Row style={{ background: '#fafafa' }}>
                 <Table.Summary.Cell index={0}><strong>Totals</strong></Table.Summary.Cell>
-                <Table.Summary.Cell index={1} align="right"><strong>₱{totalBorrowed.toFixed(2)}</strong></Table.Summary.Cell>
-                <Table.Summary.Cell index={2} colSpan={3} />
-                <Table.Summary.Cell index={5} align="right">
+                <Table.Summary.Cell index={1} />
+                <Table.Summary.Cell index={2} align="right"><strong>₱{totalBorrowed.toFixed(2)}</strong></Table.Summary.Cell>
+                <Table.Summary.Cell index={3} colSpan={3} />
+                <Table.Summary.Cell index={6} align="right">
                   <Text strong type="danger">₱{totalBalance.toFixed(2)}</Text>
                 </Table.Summary.Cell>
-                <Table.Summary.Cell index={6} colSpan={3} />
+                <Table.Summary.Cell index={7} colSpan={3} />
               </Table.Summary.Row>
             );
           }}
@@ -385,6 +468,56 @@ export default function CreditsPage() {
             </Form>
           </>
         )}
+      </Modal>
+
+      {/* Add Financing Modal */}
+      <Modal
+        title="Add Standalone Financing / Loan"
+        open={financingModalOpen}
+        onCancel={() => setFinancingModalOpen(false)}
+        footer={null}
+        destroyOnClose
+      >
+        <Form form={financingForm} layout="vertical" onFinish={handleAddFinancing}>
+          <Form.Item
+            name="sellerId"
+            label="Seller"
+            rules={[{ required: true, message: 'Select a seller' }]}
+          >
+            <Select
+              showSearch
+              placeholder="Select seller"
+              optionFilterProp="label"
+              options={sellers.map((s) => ({ value: s.id, label: s.fullName }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="dateIssued"
+            label="Date Issued"
+            rules={[{ required: true }]}
+          >
+            <DatePicker style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item
+            name="amountBorrowed"
+            label="Amount Borrowed (₱)"
+            rules={[{ required: true, message: 'Enter amount' }]}
+          >
+            <InputNumber min={0.01} precision={2} style={{ width: '100%' }} placeholder="e.g. 5000.00" />
+          </Form.Item>
+          <Form.Item
+            name="remarks"
+            label="Remarks (optional)"
+          >
+            <Input.TextArea rows={2} placeholder="Purpose of loan, notes, etc." />
+          </Form.Item>
+          <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+            <Space>
+              <Button onClick={() => setFinancingModalOpen(false)}>Cancel</Button>
+              <Button type="primary" htmlType="submit">Add Financing</Button>
+            </Space>
+          </Form.Item>
+        </Form>
       </Modal>
     </div>
   );

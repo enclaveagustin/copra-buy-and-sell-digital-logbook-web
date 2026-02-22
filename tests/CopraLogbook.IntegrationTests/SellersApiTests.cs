@@ -89,7 +89,8 @@ public class SellersApiTests : IClassFixture<TestWebApplicationFactory>
         {
             fullName = "Updated Name",
             address = "Davao",
-            contactNumber = "09181111111"
+            contactNumber = "09181111111",
+            type = "Seller"
         });
 
         Assert.Equal(HttpStatusCode.OK, updateRes.StatusCode);

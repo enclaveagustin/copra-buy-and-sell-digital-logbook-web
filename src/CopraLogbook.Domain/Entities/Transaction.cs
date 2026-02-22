@@ -9,6 +9,7 @@ public class Transaction : BaseEntity
     public decimal TotalAmount { get; set; }
     public string? SignaturePath { get; set; }
     public bool HasCredit { get; set; } = false;
+    public string? Notes { get; set; }  // Optional notes/remarks for the transaction
 
     // Navigation
     public Seller? Seller { get; set; }

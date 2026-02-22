@@ -17,8 +17,9 @@ import {
   Col,
   Statistic,
   Tooltip,
+  Input,
 } from 'antd';
-import { PlusOutlined, EyeOutlined, ShoppingCartOutlined, DollarOutlined, DownloadOutlined, FilterOutlined } from '@ant-design/icons';
+import { PlusOutlined, EyeOutlined, ShoppingCartOutlined, DollarOutlined, DownloadOutlined, FilterOutlined, PrinterOutlined } from '@ant-design/icons';
 import { transactionsApi, sellersApi, priceHistoryApi } from '../../services/endpoints';
 import type { Transaction, Seller, CreateTransactionRequest } from '../../types';
 import type { ColumnsType } from 'antd/es/table';
@@ -75,6 +76,7 @@ export default function TransactionsPage() {
     weightKg: number;
     hasCredit: boolean;
     creditAmount?: number;
+    notes?: string;
   }) => {
     const req: CreateTransactionRequest = {
       sellerId: values.sellerId,
@@ -82,6 +84,7 @@ export default function TransactionsPage() {
       weightKg: values.weightKg,
       hasCredit: values.hasCredit ?? false,
       creditAmount: values.creditAmount,
+      notes: values.notes,
     };
     try {
       const { data } = await transactionsApi.create(req);
@@ -104,6 +107,57 @@ export default function TransactionsPage() {
   const onSignatureSaved = () => {
     setSignatureModalOpen(false);
     fetchTransactions();
+  };
+
+  const printReceipt = (txn: Transaction) => {
+    const printWindow = window.open('', '_blank', 'width=400,height=600');
+    if (!printWindow) {
+      message.error('Please allow popups for this site');
+      return;
+    }
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Transaction Receipt</title>
+        <style>
+          body { font-family: 'Courier New', monospace; padding: 20px; max-width: 300px; margin: 0 auto; }
+          .header { text-align: center; border-bottom: 2px dashed #333; padding-bottom: 10px; margin-bottom: 10px; }
+          .title { font-size: 18px; font-weight: bold; }
+          .subtitle { font-size: 12px; color: #666; }
+          .row { display: flex; justify-content: space-between; margin: 8px 0; }
+          .label { color: #666; }
+          .value { font-weight: bold; }
+          .divider { border-top: 1px dashed #ccc; margin: 10px 0; }
+          .total { font-size: 20px; text-align: center; margin: 15px 0; }
+          .footer { text-align: center; font-size: 11px; color: #999; margin-top: 20px; border-top: 2px dashed #333; padding-top: 10px; }
+          @media print { body { margin: 0; } }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div class="title">COPRA TRANSACTION</div>
+          <div class="subtitle">Official Receipt</div>
+        </div>
+        <div class="row"><span class="label">Date:</span><span class="value">${dayjs(txn.date).format('MMM DD, YYYY')}</span></div>
+        <div class="row"><span class="label">Receipt #:</span><span class="value">${txn.id.slice(0, 8).toUpperCase()}</span></div>
+        <div class="divider"></div>
+        <div class="row"><span class="label">Seller:</span><span class="value">${txn.sellerName}</span></div>
+        <div class="row"><span class="label">Weight:</span><span class="value">${txn.weightKg.toFixed(2)} kg</span></div>
+        <div class="row"><span class="label">Price/kg:</span><span class="value">₱${txn.pricePerKg.toFixed(2)}</span></div>
+        <div class="divider"></div>
+        <div class="total">TOTAL: ₱${txn.totalAmount.toFixed(2)}</div>
+        ${txn.hasCredit ? '<div style="text-align:center;color:#dc2626;font-weight:bold;">* With Credit/Utang *</div>' : ''}
+        ${txn.notes ? `<div class="row"><span class="label">Notes:</span><span class="value">${txn.notes}</span></div>` : ''}
+        <div class="footer">
+          <div>Thank you for your business!</div>
+          <div>${dayjs().format('YYYY-MM-DD HH:mm:ss')}</div>
+        </div>
+        <script>window.onload = function() { window.print(); }</script>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   const weightValue = Form.useWatch('weightKg', form);
@@ -130,6 +184,7 @@ export default function TransactionsPage() {
       { key: 'pricePerKg', header: 'Price/Kg', format: (v) => (v as number).toFixed(2) },
       { key: 'totalAmount', header: 'Total Amount', format: (v) => (v as number).toFixed(2) },
       { key: 'hasCredit', header: 'Has Credit', format: (v) => (v ? 'Yes' : 'No') },
+      { key: 'notes', header: 'Notes', format: (v) => (v as string) || '' },
     ]);
     message.success(`Exported ${filtered.length} transactions`);
   };
@@ -175,17 +230,34 @@ export default function TransactionsPage() {
         val ? <Tag color="red">With Credit</Tag> : <Tag color="green">No Credit</Tag>,
     },
     {
-      title: 'Signature',
-      key: 'signature',
-      width: 100,
+      title: 'Notes',
+      dataIndex: 'notes',
+      width: 120,
+      ellipsis: true,
+      render: (val: string | null) => val ? <Tooltip title={val}><Text type="secondary">{val}</Text></Tooltip> : '-',
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      width: 140,
       render: (_, record) => (
-        <Button
-          type="link"
-          icon={<EyeOutlined />}
-          onClick={() => openSignature(record.id)}
-        >
-          {record.signaturePath ? 'View' : 'Sign'}
-        </Button>
+        <Space size="small">
+          <Tooltip title="Print Receipt">
+            <Button
+              type="text"
+              icon={<PrinterOutlined />}
+              onClick={() => printReceipt(record)}
+            />
+          </Tooltip>
+          <Button
+            type="link"
+            icon={<EyeOutlined />}
+            onClick={() => openSignature(record.id)}
+            size="small"
+          >
+            {record.signaturePath ? 'View' : 'Sign'}
+          </Button>
+        </Space>
       ),
     },
   ];
@@ -353,6 +425,10 @@ export default function TransactionsPage() {
               <InputNumber min={0.01} precision={2} style={{ width: '100%', borderRadius: 8 }} placeholder="Amount to borrow" />
             </Form.Item>
           )}
+
+          <Form.Item name="notes" label="Notes (optional)">
+            <Input.TextArea rows={2} placeholder="Any remarks or notes for this transaction" style={{ borderRadius: 8 }} />
+          </Form.Item>
 
           <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
             <Space>

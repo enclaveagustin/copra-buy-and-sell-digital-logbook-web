@@ -26,6 +26,9 @@ Thumbs.db
 ## Publish output
 publish/
 
+## Generated wwwroot (React build copied here for publishing)
+src/CopraLogbook.API/wwwroot/
+
 ## Node (for future React frontend)
 node_modules/
 dist/

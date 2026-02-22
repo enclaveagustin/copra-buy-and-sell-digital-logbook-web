@@ -47,7 +47,7 @@ public class TransactionService : ITransactionService
             .Select(t => new TransactionResponse(
                 t.Id, t.SellerId, t.Seller!.FullName, t.Date,
                 t.WeightKg, t.PricePerKg, t.TotalAmount,
-                t.HasCredit, t.SignaturePath, t.CreatedAt))
+                t.HasCredit, t.SignaturePath, t.Notes, t.CreatedAt))
             .ToListAsync();
 
         return new PagedResponse<TransactionResponse>(items, total, request.Page, request.PageSize);
@@ -62,7 +62,7 @@ public class TransactionService : ITransactionService
         return new TransactionResponse(
             t.Id, t.SellerId, t.Seller!.FullName, t.Date,
             t.WeightKg, t.PricePerKg, t.TotalAmount,
-            t.HasCredit, t.SignaturePath, t.CreatedAt);
+            t.HasCredit, t.SignaturePath, t.Notes, t.CreatedAt);
     }
 
     public async Task<TransactionResponse> CreateAsync(CreateTransactionRequest request, Guid userId)
@@ -85,6 +85,7 @@ public class TransactionService : ITransactionService
             PricePerKg = currentPrice.PricePerKg,
             TotalAmount = totalAmount,
             HasCredit = request.HasCredit,
+            Notes = request.Notes,
             CreatedBy = userId
         };
 
@@ -98,7 +99,7 @@ public class TransactionService : ITransactionService
                 throw new BusinessRuleException("Credit amount cannot exceed total transaction amount.");
 
             await _creditService.CreateAsync(
-                new CreateCreditRequest(transaction.Id, request.CreditAmount.Value, null), userId);
+                new CreateCreditRequest(request.SellerId, transaction.Id, request.Date, request.CreditAmount.Value, null, false), userId);
 
             // Reload to get HasCredit flag
             transaction.HasCredit = true;
@@ -108,7 +109,7 @@ public class TransactionService : ITransactionService
         return new TransactionResponse(
             transaction.Id, transaction.SellerId, seller.FullName, transaction.Date,
             transaction.WeightKg, transaction.PricePerKg, transaction.TotalAmount,
-            transaction.HasCredit, transaction.SignaturePath, transaction.CreatedAt);
+            transaction.HasCredit, transaction.SignaturePath, transaction.Notes, transaction.CreatedAt);
     }
 
     public async Task DeleteAsync(Guid id)

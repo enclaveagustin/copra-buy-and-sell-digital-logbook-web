@@ -7,6 +7,7 @@ import AppLayout from './components/Layout/AppLayout';
 import LoginPage from './pages/Login/LoginPage';
 import DashboardPage from './pages/Dashboard/DashboardPage';
 import SellersPage from './pages/Sellers/SellersPage';
+import SellerProfilePage from './pages/Sellers/SellerProfilePage';
 import TransactionsPage from './pages/Transactions/TransactionsPage';
 import CreditsPage from './pages/Credits/CreditsPage';
 import PriceHistoryPage from './pages/PriceHistory/PriceHistoryPage';
@@ -44,6 +45,7 @@ export default function App() {
                 >
                   <Route path="/" element={<DashboardPage />} />
                   <Route path="/sellers" element={<SellersPage />} />
+                  <Route path="/sellers/:id" element={<SellerProfilePage />} />
                   <Route path="/transactions" element={<TransactionsPage />} />
                   <Route path="/credits" element={<CreditsPage />} />
                   <Route path="/price-history" element={<PriceHistoryPage />} />

@@ -143,21 +143,21 @@ public class CreateCreditRequestValidatorTests
     [Fact]
     public void Valid_Credit_ShouldPass()
     {
-        var result = _validator.Validate(new CreateCreditRequest(Guid.NewGuid(), 1000m, "test"));
+        var result = _validator.Validate(new CreateCreditRequest(Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, 1000m, "test", false));
         Assert.True(result.IsValid);
     }
 
     [Fact]
     public void Zero_AmountBorrowed_ShouldFail()
     {
-        var result = _validator.Validate(new CreateCreditRequest(Guid.NewGuid(), 0m, null));
+        var result = _validator.Validate(new CreateCreditRequest(Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow, 0m, null, false));
         Assert.False(result.IsValid);
     }
 
     [Fact]
-    public void Empty_TransactionId_ShouldFail()
+    public void Empty_SellerId_ShouldFail()
     {
-        var result = _validator.Validate(new CreateCreditRequest(Guid.Empty, 1000m, null));
+        var result = _validator.Validate(new CreateCreditRequest(Guid.Empty, Guid.NewGuid(), DateTime.UtcNow, 1000m, null, false));
         Assert.False(result.IsValid);
     }
 }

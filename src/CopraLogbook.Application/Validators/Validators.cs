@@ -31,6 +31,9 @@ public class CreateSellerRequestValidator : AbstractValidator<CreateSellerReques
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(150);
         RuleFor(x => x.Address).MaximumLength(300);
         RuleFor(x => x.ContactNumber).MaximumLength(20);
+        RuleFor(x => x.Type).Must(t => t == "Seller" || t == "Koprasero" || t == "Partidaryo")
+            .WithMessage("Type must be 'Seller', 'Koprasero', or 'Partidaryo'.");
+        RuleFor(x => x.LogbookPageNumber).MaximumLength(20);
     }
 }
 
@@ -41,6 +44,9 @@ public class UpdateSellerRequestValidator : AbstractValidator<UpdateSellerReques
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(150);
         RuleFor(x => x.Address).MaximumLength(300);
         RuleFor(x => x.ContactNumber).MaximumLength(20);
+        RuleFor(x => x.Type).Must(t => t == "Seller" || t == "Koprasero" || t == "Partidaryo")
+            .WithMessage("Type must be 'Seller', 'Koprasero', or 'Partidaryo'.");
+        RuleFor(x => x.LogbookPageNumber).MaximumLength(20);
     }
 }
 
@@ -61,7 +67,18 @@ public class CreateCreditRequestValidator : AbstractValidator<CreateCreditReques
 {
     public CreateCreditRequestValidator()
     {
-        RuleFor(x => x.TransactionId).NotEmpty();
+        RuleFor(x => x.SellerId).NotEmpty();
+        RuleFor(x => x.DateIssued).NotEmpty();
+        RuleFor(x => x.AmountBorrowed).GreaterThan(0).WithMessage("Amount borrowed must be greater than 0.");
+    }
+}
+
+public class CreateFinancingRequestValidator : AbstractValidator<CreateFinancingRequest>
+{
+    public CreateFinancingRequestValidator()
+    {
+        RuleFor(x => x.SellerId).NotEmpty();
+        RuleFor(x => x.DateIssued).NotEmpty();
         RuleFor(x => x.AmountBorrowed).GreaterThan(0).WithMessage("Amount borrowed must be greater than 0.");
     }
 }

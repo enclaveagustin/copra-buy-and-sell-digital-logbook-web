@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Row, Col, Card, Statistic, Typography, Spin, message, Table, Tag, Space, Button } from 'antd';
+import { Row, Col, Card, Statistic, Typography, Spin, message, Table, Tag, Space, Button, Modal, Form, InputNumber, DatePicker, Tooltip, Input } from 'antd';
 import {
   TeamOutlined,
   ShoppingCartOutlined,
@@ -8,8 +8,13 @@ import {
   WarningOutlined,
   ArrowUpOutlined,
   RiseOutlined,
+  PlusOutlined,
+  UserAddOutlined,
+  FileTextOutlined,
+  EditOutlined,
 } from '@ant-design/icons';
 import { sellersApi, transactionsApi, creditsApi, priceHistoryApi } from '../../services/endpoints';
+import { useAuth } from '../../context/AuthContext';
 import type { PriceHistory, Credit, Transaction } from '../../types';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
@@ -31,12 +36,14 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [recentTxns, setRecentTxns] = useState<Transaction[]>([]);
   const [unpaidList, setUnpaidList] = useState<Credit[]>([]);
+  const [priceModalOpen, setPriceModalOpen] = useState(false);
+  const [priceForm] = Form.useForm();
   const navigate = useNavigate();
+  const { fullName, isAdmin } = useAuth();
 
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const [sellers, transactions, unpaidCredits, partialCredits, priceRes] = await Promise.allSettled([
+  const fetchStats = async () => {
+    try {
+      const [sellers, transactions, unpaidCredits, partialCredits, priceRes] = await Promise.allSettled([
           sellersApi.getAll(),
           transactionsApi.getAll(),
           creditsApi.getAll('Unpaid'),
@@ -73,8 +80,35 @@ export default function DashboardPage() {
         setLoading(false);
       }
     };
+
+  useEffect(() => {
     fetchStats();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handlePriceUpdate = async (values: { pricePerKg: number; effectiveDate: dayjs.Dayjs; notes?: string }) => {
+    try {
+      await priceHistoryApi.setPrice({
+        pricePerKg: values.pricePerKg,
+        effectiveDate: values.effectiveDate.format('YYYY-MM-DD'),
+        notes: values.notes,
+      });
+      message.success(`Price updated to ₱${values.pricePerKg.toFixed(2)} / kg`);
+      setPriceModalOpen(false);
+      priceForm.resetFields();
+      fetchStats(); // Refresh stats
+    } catch {
+      message.error('Failed to update price');
+    }
+  };
+
+  const openPriceModal = () => {
+    priceForm.setFieldsValue({
+      pricePerKg: stats?.currentPrice || 0,
+      effectiveDate: dayjs(),
+    });
+    setPriceModalOpen(true);
+  };
 
   if (loading) {
     return (
@@ -99,9 +133,22 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
-        <Title level={3} style={{ margin: 0 }}>Dashboard</Title>
-        <Text type="secondary">{dayjs().format('dddd, MMMM D, YYYY')}</Text>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+        <div>
+          <Title level={3} style={{ margin: 0 }}>Welcome back, {fullName || 'User'}!</Title>
+          <Text type="secondary">{dayjs().format('dddd, MMMM D, YYYY')}</Text>
+        </div>
+        <Space>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/transactions')}>
+            New Transaction
+          </Button>
+          <Button icon={<UserAddOutlined />} onClick={() => navigate('/sellers')}>
+            Add Seller
+          </Button>
+          <Button icon={<FileTextOutlined />} onClick={() => navigate('/reports')}>
+            Reports
+          </Button>
+        </Space>
       </div>
 
       {/* KPI Cards */}
@@ -137,9 +184,15 @@ export default function DashboardPage() {
         <Col xs={24} sm={12} xl={6}>
           <Card
             hoverable
-            style={{ borderRadius: 12, borderLeft: '4px solid #f59e0b' }}
+            style={{ borderRadius: 12, borderLeft: '4px solid #f59e0b', position: 'relative' }}
             styles={{ body: { padding: '20px 24px' } }}
+            onClick={isAdmin ? openPriceModal : undefined}
           >
+            {isAdmin && (
+              <Tooltip title="Click to update price">
+                <EditOutlined style={{ position: 'absolute', top: 12, right: 12, color: '#f59e0b', fontSize: 16 }} />
+              </Tooltip>
+            )}
             <Statistic
               title={<Text type="secondary" style={{ fontSize: 13 }}>Current Price / Kg</Text>}
               value={stats?.currentPrice ?? 0}
@@ -244,6 +297,49 @@ export default function DashboardPage() {
           </Card>
         </Col>
       </Row>
+
+      {/* Quick Price Update Modal (Admin only) */}
+      <Modal
+        title="Update Current Price"
+        open={priceModalOpen}
+        onCancel={() => setPriceModalOpen(false)}
+        footer={null}
+        destroyOnClose
+      >
+        <Form form={priceForm} layout="vertical" onFinish={handlePriceUpdate}>
+          <Form.Item
+            name="pricePerKg"
+            label="New Price per Kg (₱)"
+            rules={[{ required: true, message: 'Enter new price' }]}
+          >
+            <InputNumber
+              min={0.01}
+              precision={2}
+              style={{ width: '100%' }}
+              placeholder="e.g. 28.50"
+              prefix="₱"
+            />
+          </Form.Item>
+          <Form.Item
+            name="effectiveDate"
+            label="Effective Date"
+            rules={[{ required: true }]}
+          >
+            <DatePicker style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="notes" label="Notes (optional)">
+            <Input.TextArea rows={2} placeholder="Reason for price change" />
+          </Form.Item>
+          <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+            <Space>
+              <Button onClick={() => setPriceModalOpen(false)}>Cancel</Button>
+              <Button type="primary" htmlType="submit">
+                Update Price
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
   );
 }

@@ -14,12 +14,20 @@ public class SellersController : BaseApiController
 
     [HttpGet]
     public async Task<ActionResult<PagedResponse<SellerResponse>>> GetAll(
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null)
-        => Ok(await _sellerService.GetAllAsync(new PagedRequest(page, pageSize, search)));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, [FromQuery] string? type = null)
+        => Ok(await _sellerService.GetAllAsync(new PagedRequest(page, pageSize, search), type));
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<SellerResponse>> GetById(Guid id)
         => Ok(await _sellerService.GetByIdAsync(id));
+
+    [HttpGet("{id:guid}/profile")]
+    public async Task<ActionResult<SellerProfileResponse>> GetProfile(Guid id)
+        => Ok(await _sellerService.GetProfileAsync(id));
+
+    [HttpGet("check-duplicate")]
+    public async Task<ActionResult<IReadOnlyList<SellerResponse>>> CheckDuplicate([FromQuery] string name, [FromQuery] Guid? excludeId = null)
+        => Ok(await _sellerService.CheckDuplicateNameAsync(name, excludeId));
 
     [HttpPost]
     public async Task<ActionResult<SellerResponse>> Create([FromBody] CreateSellerRequest request)

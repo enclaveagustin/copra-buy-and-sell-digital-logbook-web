@@ -6,6 +6,7 @@ interface AuthContextType {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  fullName: string | null;
   login: (req: LoginRequest) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -45,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isAuthenticated: !!user,
         isAdmin: user?.role === 'Admin',
+        fullName: user?.fullName ?? null,
         login,
         logout,
       }}

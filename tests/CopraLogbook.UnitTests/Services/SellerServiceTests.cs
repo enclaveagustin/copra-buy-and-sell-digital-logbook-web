@@ -84,7 +84,7 @@ public class SellerServiceTests : IDisposable
         _db.Sellers.Add(seller);
         await _db.SaveChangesAsync();
 
-        var result = await _service.UpdateAsync(seller.Id, new UpdateSellerRequest("New Name", "Cebu", "09181111111"));
+        var result = await _service.UpdateAsync(seller.Id, new UpdateSellerRequest("New Name", "Cebu", "09181111111", "Seller", null));
 
         Assert.Equal("New Name", result.FullName);
         Assert.Equal("Cebu", result.Address);

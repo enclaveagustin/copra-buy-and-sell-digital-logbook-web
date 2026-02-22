@@ -14,12 +14,25 @@ public class CreditConfiguration : IEntityTypeConfiguration<Credit>
         builder.Property(c => c.InterestAmount).HasColumnType("decimal(18,2)").IsRequired();
         builder.Property(c => c.TotalWithInterest).HasColumnType("decimal(18,2)").IsRequired();
         builder.Property(c => c.Status).HasConversion<int>();
-        builder.HasIndex(c => c.TransactionId).IsUnique();
+        builder.Property(c => c.DateIssued).IsRequired();
+        builder.Property(c => c.IsFinancing).HasDefaultValue(false);
+        
+        // TransactionId is nullable for standalone financing loans
+        builder.HasIndex(c => c.TransactionId).IsUnique().HasFilter("[TransactionId] IS NOT NULL");
+        builder.HasIndex(c => c.SellerId);
         builder.HasIndex(c => c.Status);
+        builder.HasIndex(c => c.IsFinancing);
+        builder.HasIndex(c => c.DateIssued);
+
+        builder.HasOne(c => c.Seller)
+            .WithMany(s => s.Credits)
+            .HasForeignKey(c => c.SellerId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne(c => c.Transaction)
             .WithOne(t => t.Credit)
             .HasForeignKey<Credit>(c => c.TransactionId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(c => c.CreatedByUser)

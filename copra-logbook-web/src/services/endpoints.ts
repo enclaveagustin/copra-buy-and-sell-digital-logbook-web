@@ -3,12 +3,14 @@ import type {
   LoginRequest,
   LoginResponse,
   Seller,
+  SellerProfile,
   CreateSellerRequest,
   UpdateSellerRequest,
   Transaction,
   CreateTransactionRequest,
   Credit,
   CreateCreditRequest,
+  CreateFinancingRequest,
   Payment,
   CreatePaymentRequest,
   PriceHistory,
@@ -33,13 +35,24 @@ export const authApi = {
 
 // ─── Sellers ────────────────────────────────────────────
 export const sellersApi = {
-  getAll: async (search?: string): Promise<Seller[]> => {
+  getAll: async (search?: string, type?: string): Promise<Seller[]> => {
     const res = await api.get<PagedResponse<Seller>>('/sellers', {
-      params: { page: 1, pageSize: 1000, search: search || undefined },
+      params: { page: 1, pageSize: 1000, search: search || undefined, type: type || undefined },
     });
     return unwrapPaged(res);
   },
   getById: (id: string) => api.get<Seller>(`/sellers/${id}`),
+  getProfile: async (id: string): Promise<SellerProfile> => {
+    const res = await api.get<SellerProfile>(`/sellers/${id}/profile`);
+    return res.data;
+  },
+  checkDuplicate: async (name: string, excludeId?: string): Promise<Seller[]> => {
+    const res = await api.get<PagedResponse<Seller>>('/sellers', {
+      params: { page: 1, pageSize: 10, search: name },
+    });
+    const matches = unwrapPaged(res);
+    return excludeId ? matches.filter(s => s.id !== excludeId) : matches;
+  },
   create: (data: CreateSellerRequest) => api.post<Seller>('/sellers', data),
   update: (id: string, data: UpdateSellerRequest) => api.put<Seller>(`/sellers/${id}`, data),
   delete: (id: string) => api.delete(`/sellers/${id}`),
@@ -68,14 +81,15 @@ export const transactionsApi = {
 
 // ─── Credits ────────────────────────────────────────────
 export const creditsApi = {
-  getAll: async (status?: string): Promise<Credit[]> => {
+  getAll: async (status?: string, sellerId?: string): Promise<Credit[]> => {
     const res = await api.get<PagedResponse<Credit>>('/credits', {
-      params: { page: 1, pageSize: 1000, status: status || undefined },
+      params: { page: 1, pageSize: 1000, status: status || undefined, sellerId: sellerId || undefined },
     });
     return unwrapPaged(res);
   },
   getById: (id: string) => api.get<Credit>(`/credits/${id}`),
   create: (data: CreateCreditRequest) => api.post<Credit>('/credits', data),
+  createFinancing: (data: CreateFinancingRequest) => api.post<Credit>('/credits/financing', data),
 };
 
 // ─── Payments ───────────────────────────────────────────

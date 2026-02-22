@@ -41,12 +41,18 @@ public class CreditServiceTests : IDisposable
         return transaction;
     }
 
+    // Helper to create CreateCreditRequest with the new signature
+    private static CreateCreditRequest MakeCreditRequest(Transaction tx, decimal amount, string? remarks = null)
+    {
+        return new CreateCreditRequest(tx.SellerId, tx.Id, DateTime.UtcNow, amount, remarks, false);
+    }
+
     [Fact]
     public async Task CreateAsync_ShouldCompute10PercentInterest()
     {
         var transaction = await SeedTransaction();
         var result = await _service.CreateAsync(
-            new CreateCreditRequest(transaction.Id, 1000m, "Test"), Guid.NewGuid());
+            MakeCreditRequest(transaction, 1000m, "Test"), Guid.NewGuid());
 
         Assert.Equal(1000m, result.AmountBorrowed);
         Assert.Equal(0.10m, result.InterestRate);
@@ -62,31 +68,36 @@ public class CreditServiceTests : IDisposable
         var transaction = await SeedTransaction(1000m);
 
         await Assert.ThrowsAsync<BusinessRuleException>(
-            () => _service.CreateAsync(new CreateCreditRequest(transaction.Id, 2000m, null), Guid.NewGuid()));
+            () => _service.CreateAsync(MakeCreditRequest(transaction, 2000m), Guid.NewGuid()));
     }
 
     [Fact]
     public async Task CreateAsync_DuplicateCredit_ShouldThrow()
     {
         var transaction = await SeedTransaction();
-        await _service.CreateAsync(new CreateCreditRequest(transaction.Id, 500m, null), Guid.NewGuid());
+        await _service.CreateAsync(MakeCreditRequest(transaction, 500m), Guid.NewGuid());
 
         await Assert.ThrowsAsync<BusinessRuleException>(
-            () => _service.CreateAsync(new CreateCreditRequest(transaction.Id, 500m, null), Guid.NewGuid()));
+            () => _service.CreateAsync(MakeCreditRequest(transaction, 500m), Guid.NewGuid()));
     }
 
     [Fact]
     public async Task CreateAsync_InvalidTransaction_ShouldThrow()
     {
+        // Seed a seller for invalid transaction test
+        var seller = new Seller { FullName = "Orphan Seller" };
+        _db.Sellers.Add(seller);
+        await _db.SaveChangesAsync();
+
         await Assert.ThrowsAsync<EntityNotFoundException>(
-            () => _service.CreateAsync(new CreateCreditRequest(Guid.NewGuid(), 500m, null), Guid.NewGuid()));
+            () => _service.CreateAsync(new CreateCreditRequest(seller.Id, Guid.NewGuid(), DateTime.UtcNow, 500m, null, false), Guid.NewGuid()));
     }
 
     [Fact]
     public async Task GetAllAsync_ShouldReturnCreditsWithPaymentInfo()
     {
         var transaction = await SeedTransaction();
-        await _service.CreateAsync(new CreateCreditRequest(transaction.Id, 1000m, "Test"), Guid.NewGuid());
+        await _service.CreateAsync(MakeCreditRequest(transaction, 1000m, "Test"), Guid.NewGuid());
 
         var result = await _service.GetAllAsync(new PagedRequest());
 
@@ -99,7 +110,7 @@ public class CreditServiceTests : IDisposable
     public async Task GetAllAsync_FilterByStatus_ShouldWork()
     {
         var t1 = await SeedTransaction();
-        await _service.CreateAsync(new CreateCreditRequest(t1.Id, 1000m, null), Guid.NewGuid());
+        await _service.CreateAsync(MakeCreditRequest(t1, 1000m), Guid.NewGuid());
 
         var result = await _service.GetAllAsync(new PagedRequest(), status: "Unpaid");
         Assert.Single(result.Items);

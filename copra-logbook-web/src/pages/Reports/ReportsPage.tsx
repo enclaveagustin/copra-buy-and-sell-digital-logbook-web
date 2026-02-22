@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Typography, Card, Space, Button, message, Row, Col, DatePicker, Spin } from 'antd';
 import { FilePdfOutlined, FileExcelOutlined, ShoppingCartOutlined, CreditCardOutlined, BarChartOutlined, CalendarOutlined } from '@ant-design/icons';
 import api from '../../services/api';
-import { type Dayjs } from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 
 const { Title, Text, Paragraph } = Typography;
 const { RangePicker } = DatePicker;
@@ -10,6 +10,25 @@ const { RangePicker } = DatePicker;
 export default function ReportsPage() {
   const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
+
+  // Quick date range presets
+  const setPreset = (preset: 'today' | 'week' | 'month' | 'year') => {
+    const now = dayjs();
+    switch (preset) {
+      case 'today':
+        setDateRange([now.startOf('day'), now.endOf('day')]);
+        break;
+      case 'week':
+        setDateRange([now.startOf('week'), now.endOf('week')]);
+        break;
+      case 'month':
+        setDateRange([now.startOf('month'), now.endOf('month')]);
+        break;
+      case 'year':
+        setDateRange([now.startOf('year'), now.endOf('year')]);
+        break;
+    }
+  };
 
   const downloadReport = async (type: 'pdf' | 'excel', reportName: string) => {
     const key = `${reportName}-${type}`;
@@ -69,7 +88,7 @@ export default function ReportsPage() {
           <Title level={4} style={{ margin: 0, fontWeight: 700 }}>Reports</Title>
           <Text type="secondary">Generate and download PDF or Excel reports for your records</Text>
         </div>
-        <Space>
+        <Space wrap>
           <CalendarOutlined style={{ color: '#6366f1' }} />
           <RangePicker
             value={dateRange as [Dayjs, Dayjs] | undefined}
@@ -78,6 +97,10 @@ export default function ReportsPage() {
             placeholder={['From date', 'To date']}
             allowClear
           />
+          <Button size="small" onClick={() => setPreset('today')}>Today</Button>
+          <Button size="small" onClick={() => setPreset('week')}>This Week</Button>
+          <Button size="small" onClick={() => setPreset('month')}>This Month</Button>
+          <Button size="small" onClick={() => setPreset('year')}>This Year</Button>
         </Space>
       </div>
 
