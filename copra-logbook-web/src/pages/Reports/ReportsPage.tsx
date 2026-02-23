@@ -60,36 +60,33 @@ export default function ReportsPage() {
   const reports = [
     {
       key: 'transactions',
-      icon: <ShoppingCartOutlined style={{ fontSize: 28, color: '#6366f1' }} />,
+      icon: <ShoppingCartOutlined className="report-icon-lg icon-indigo" />,
       title: 'Transaction Summary',
       description: 'All transactions with seller details, weights, prices, and grand totals.',
-      color: '#6366f1',
     },
     {
       key: 'credits',
-      icon: <CreditCardOutlined style={{ fontSize: 28, color: '#f59e0b' }} />,
+      icon: <CreditCardOutlined className="report-icon-lg icon-amber" />,
       title: 'Credits / Utang Report',
       description: 'All credits with interest breakdown, payment history, and outstanding balances.',
-      color: '#f59e0b',
     },
     {
       key: 'inventory',
-      icon: <BarChartOutlined style={{ fontSize: 28, color: '#10b981' }} />,
+      icon: <BarChartOutlined className="report-icon-lg icon-green" />,
       title: 'Inventory Summary',
       description: 'Daily inventory aggregation: weight purchased, revenue, and transaction counts.',
-      color: '#10b981',
     },
   ];
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
+      <div className="page-header-wrap">
         <div>
-          <Title level={4} style={{ margin: 0, fontWeight: 700 }}>Reports</Title>
+          <Title level={4} className="page-title">Reports</Title>
           <Text type="secondary">Generate and download PDF or Excel reports for your records</Text>
         </div>
         <Space wrap>
-          <CalendarOutlined style={{ color: '#6366f1' }} />
+          <CalendarOutlined className="icon-indigo" />
           <RangePicker
             value={dateRange as [Dayjs, Dayjs] | undefined}
             onChange={(v) => setDateRange(v as [Dayjs | null, Dayjs | null] | null)}
@@ -105,7 +102,7 @@ export default function ReportsPage() {
       </div>
 
       {dateRange?.[0] && dateRange?.[1] && (
-        <Card size="small" style={{ marginBottom: 16, borderRadius: 10, background: '#f0f5ff', border: '1px solid #d6e4ff' }}>
+        <Card size="small" className="report-date-card">
           <Text>Filtering reports from <strong>{dateRange[0].format('MMM DD, YYYY')}</strong> to <strong>{dateRange[1].format('MMM DD, YYYY')}</strong></Text>
           <Button type="link" size="small" onClick={() => setDateRange(null)}>Clear</Button>
         </Card>
@@ -118,25 +115,20 @@ export default function ReportsPage() {
           return (
             <Col xs={24} md={8} key={report.key}>
               <Card
-                style={{ borderRadius: 12, borderTop: `3px solid ${report.color}`, height: '100%' }}
+                className={`report-card report-card-${report.key}`}
                 styles={{ body: { padding: 24, display: 'flex', flexDirection: 'column', height: '100%' } }}
               >
-                <div style={{
-                  width: 56, height: 56, borderRadius: 14,
-                  background: `${report.color}10`,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  marginBottom: 16,
-                }}>
+                <div className={`report-icon-container report-icon-bg-${report.key === 'transactions' ? 'indigo' : report.key === 'credits' ? 'amber' : 'green'}`}>
                   {report.icon}
                 </div>
-                <Title level={5} style={{ marginBottom: 4 }}>{report.title}</Title>
-                <Paragraph type="secondary" style={{ flex: 1 }}>{report.description}</Paragraph>
-                <Space style={{ marginTop: 12 }}>
+                <Title level={5} className="mb-4">{report.title}</Title>
+                <Paragraph type="secondary" className="flex-1">{report.description}</Paragraph>
+                <Space className="mt-12">
                   <Button
                     icon={downloading === pdfKey ? <Spin size="small" /> : <FilePdfOutlined />}
                     onClick={() => downloadReport('pdf', report.key)}
                     disabled={downloading !== null}
-                    style={{ borderRadius: 8, fontWeight: 600 }}
+                    className="btn-rounded-sm"
                     type="primary"
                     ghost
                   >
@@ -146,7 +138,7 @@ export default function ReportsPage() {
                     icon={downloading === excelKey ? <Spin size="small" /> : <FileExcelOutlined />}
                     onClick={() => downloadReport('excel', report.key)}
                     disabled={downloading !== null}
-                    style={{ borderRadius: 8, fontWeight: 600, borderColor: '#10b981', color: '#10b981' }}
+                    className="btn-rounded-sm btn-excel"
                   >
                     Excel
                   </Button>

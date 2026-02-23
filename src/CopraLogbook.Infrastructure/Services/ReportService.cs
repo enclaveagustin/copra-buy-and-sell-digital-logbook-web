@@ -90,7 +90,7 @@ public class ReportService : IReportService
                             var bg = i % 2 == 0 ? Colors.White : Colors.Grey.Lighten4;
 
                             table.Cell().Background(bg).Padding(3).Text($"{i + 1}");
-                            table.Cell().Background(bg).Padding(3).Text(t.Date.ToString("MMM dd, yyyy"));
+                            table.Cell().Background(bg).Padding(3).Text(t.Date.ToString("MM/dd/yy"));
                             table.Cell().Background(bg).Padding(3).Text(t.Seller?.FullName ?? "—");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"{t.WeightKg:N2}");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"₱{t.PricePerKg:N2}");
@@ -146,7 +146,7 @@ public class ReportService : IReportService
             var t = transactions[i];
             var row = headerRow + 1 + i;
             ws.Cell(row, 1).Value = i + 1;
-            ws.Cell(row, 2).Value = t.Date.ToString("MMM dd, yyyy");
+            ws.Cell(row, 2).Value = t.Date.ToString("MM/dd/yy");
             ws.Cell(row, 3).Value = t.Seller?.FullName ?? "—";
             ws.Cell(row, 4).Value = (double)t.WeightKg;
             ws.Cell(row, 4).Style.NumberFormat.Format = "#,##0.00";
@@ -181,7 +181,7 @@ public class ReportService : IReportService
     public async Task<byte[]> GenerateCreditReportAsync(string format, DateTime? from = null, DateTime? to = null)
     {
         var query = _db.Credits
-            .Include(c => c.Transaction).ThenInclude(t => t!.Seller)
+            .Include(c => c.Seller)
             .Include(c => c.Payments)
             .AsQueryable();
 
@@ -257,8 +257,8 @@ public class ReportService : IReportService
                             var bg = i % 2 == 0 ? Colors.White : Colors.Grey.Lighten4;
 
                             table.Cell().Background(bg).Padding(3).Text($"{i + 1}");
-                            table.Cell().Background(bg).Padding(3).Text(c.CreatedAt.ToString("MMM dd, yyyy"));
-                            table.Cell().Background(bg).Padding(3).Text(c.Transaction?.Seller?.FullName ?? "—");
+                            table.Cell().Background(bg).Padding(3).Text(c.CreatedAt.ToString("MM/dd/yy"));
+                            table.Cell().Background(bg).Padding(3).Text(c.Seller?.FullName ?? "—");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"₱{c.AmountBorrowed:N2}");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"₱{c.InterestAmount:N2}");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"₱{c.TotalWithInterest:N2}");
@@ -321,8 +321,8 @@ public class ReportService : IReportService
             var row = headerRow + 1 + i;
 
             ws.Cell(row, 1).Value = i + 1;
-            ws.Cell(row, 2).Value = c.CreatedAt.ToString("MMM dd, yyyy");
-            ws.Cell(row, 3).Value = c.Transaction?.Seller?.FullName ?? "—";
+            ws.Cell(row, 2).Value = c.CreatedAt.ToString("MM/dd/yy");
+            ws.Cell(row, 3).Value = c.Seller?.FullName ?? "—";
             ws.Cell(row, 4).Value = (double)c.AmountBorrowed;
             ws.Cell(row, 4).Style.NumberFormat.Format = "#,##0.00";
             ws.Cell(row, 5).Value = (double)c.InterestAmount;
@@ -442,7 +442,7 @@ public class ReportService : IReportService
                             var bg = i % 2 == 0 ? Colors.White : Colors.Grey.Lighten4;
 
                             table.Cell().Background(bg).Padding(3).Text($"{i + 1}");
-                            table.Cell().Background(bg).Padding(3).Text(r.Date.ToString("MMM dd, yyyy"));
+                            table.Cell().Background(bg).Padding(3).Text(r.Date.ToString("MM/dd/yy"));
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"{r.TransactionCount}");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"{r.TotalWeightKg:N2}");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"₱{r.TotalAmount:N2}");
@@ -492,7 +492,7 @@ public class ReportService : IReportService
             var r = rows[i];
             var row = headerRow + 1 + i;
             ws.Cell(row, 1).Value = i + 1;
-            ws.Cell(row, 2).Value = r.Date.ToString("MMM dd, yyyy");
+            ws.Cell(row, 2).Value = r.Date.ToString("MM/dd/yy");
             ws.Cell(row, 3).Value = r.TransactionCount;
             ws.Cell(row, 4).Value = (double)r.TotalWeightKg;
             ws.Cell(row, 4).Style.NumberFormat.Format = "#,##0.00";
@@ -534,7 +534,7 @@ public class ReportService : IReportService
                 });
                 row.ConstantItem(200).AlignRight().Column(right =>
                 {
-                    right.Item().Text($"Generated: {DateTime.Now:MMM dd, yyyy HH:mm}").FontSize(8);
+                    right.Item().Text($"Generated: {DateTime.Now:MM/dd/yy HH:mm}").FontSize(8);
                     right.Item().Text(FormatDateRange(from, to)).FontSize(8);
                 });
             });
@@ -556,11 +556,11 @@ public class ReportService : IReportService
     private static string FormatDateRange(DateTime? from, DateTime? to)
     {
         if (from.HasValue && to.HasValue)
-            return $"Period: {from.Value:MMM dd, yyyy} — {to.Value:MMM dd, yyyy}";
+            return $"Period: {from.Value:MM/dd/yy} — {to.Value:MM/dd/yy}";
         if (from.HasValue)
-            return $"From: {from.Value:MMM dd, yyyy}";
+            return $"From: {from.Value:MM/dd/yy}";
         if (to.HasValue)
-            return $"Up to: {to.Value:MMM dd, yyyy}";
+            return $"Up to: {to.Value:MM/dd/yy}";
         return "Period: All Time";
     }
 }

@@ -6,6 +6,7 @@ import type {
   SellerProfile,
   CreateSellerRequest,
   UpdateSellerRequest,
+  TransferMemberRequest,
   Transaction,
   CreateTransactionRequest,
   Credit,
@@ -56,6 +57,7 @@ export const sellersApi = {
   create: (data: CreateSellerRequest) => api.post<Seller>('/sellers', data),
   update: (id: string, data: UpdateSellerRequest) => api.put<Seller>(`/sellers/${id}`, data),
   delete: (id: string) => api.delete(`/sellers/${id}`),
+  transferMember: (data: TransferMemberRequest) => api.post<Seller>('/sellers/transfer-member', data),
 };
 
 // ─── Transactions ───────────────────────────────────────
@@ -137,4 +139,21 @@ export const usersApi = {
   create: (data: CreateUserRequest) => api.post<User>('/users', data),
   toggleLock: (id: string) => api.patch(`/users/${id}/toggle-lock`),
   delete: (id: string) => api.delete(`/users/${id}`),
+};
+
+// ─── Backup ─────────────────────────────────────────────
+export const backupApi = {
+  download: async (): Promise<void> => {
+    const res = await api.get('/backup/download', { responseType: 'blob' });
+    const blob = new Blob([res.data], { type: 'application/octet-stream' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const timestamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    a.download = `copralogbook_backup_${timestamp}.db`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+  },
 };

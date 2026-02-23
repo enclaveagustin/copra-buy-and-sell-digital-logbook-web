@@ -80,7 +80,7 @@ export default function PriceHistoryPage() {
     {
       title: 'Effective Date',
       dataIndex: 'effectiveDate',
-      render: (val: string) => dayjs(val).format('MMM D, YYYY'),
+      render: (val: string) => dayjs(val).format('MM/DD/YY'),
       sorter: (a, b) => dayjs(a.effectiveDate).unix() - dayjs(b.effectiveDate).unix(),
       defaultSortOrder: 'descend',
     },
@@ -93,29 +93,29 @@ export default function PriceHistoryPage() {
     {
       title: 'Created',
       dataIndex: 'createdAt',
-      render: (val: string) => dayjs(val).format('MMM D, YYYY h:mm A'),
+      render: (val: string) => dayjs(val).format('MM/DD/YY h:mm A'),
     },
   ];
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+      <div className="page-header">
         <div>
-          <Title level={4} style={{ margin: 0, fontWeight: 700 }}>Price History</Title>
+          <Title level={4} className="page-title">Price History</Title>
           <Text type="secondary">Track copra price changes over time</Text>
         </div>
         {isAdmin && (
           <Button type="primary" icon={<PlusOutlined />}
             onClick={() => { form.resetFields(); setModalOpen(true); }}
-            style={{ borderRadius: 8, height: 40, fontWeight: 600, background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', border: 'none' }}>
+            className="gradient-btn">
             Set Price
           </Button>
         )}
       </div>
 
-      <Row gutter={16} style={{ marginBottom: 20 }}>
+      <Row gutter={16} className="section-gap">
         <Col xs={8}>
-          <Card style={{ borderRadius: 12, borderLeft: '4px solid #6366f1' }} styles={{ body: { padding: '16px 20px' } }}>
+          <Card className="stat-card-indigo" styles={{ body: { padding: '16px 20px' } }}>
             <Statistic
               title="Current Price"
               value={currentPrice ?? 0}
@@ -125,29 +125,29 @@ export default function PriceHistoryPage() {
               valueStyle={{ color: '#6366f1', fontWeight: 700 }}
             />
             {priceChange !== null && (
-              <div style={{ marginTop: 4 }}>
+              <div className="mt-4">
                 {priceChange >= 0 ? (
-                  <Text style={{ color: '#10b981', fontSize: 12 }}><RiseOutlined /> +₱{priceChange.toFixed(2)} from previous</Text>
+                  <Text className="price-change-up"><RiseOutlined /> +₱{priceChange.toFixed(2)} from previous</Text>
                 ) : (
-                  <Text style={{ color: '#ef4444', fontSize: 12 }}><FallOutlined /> -₱{Math.abs(priceChange).toFixed(2)} from previous</Text>
+                  <Text className="price-change-down"><FallOutlined /> -₱{Math.abs(priceChange).toFixed(2)} from previous</Text>
                 )}
               </div>
             )}
           </Card>
         </Col>
         <Col xs={8}>
-          <Card style={{ borderRadius: 12, borderLeft: '4px solid #10b981' }} styles={{ body: { padding: '16px 20px' } }}>
+          <Card className="stat-card-green" styles={{ body: { padding: '16px 20px' } }}>
             <Statistic title="Highest Price" value={highest} precision={2} prefix="₱" valueStyle={{ color: '#10b981' }} />
           </Card>
         </Col>
         <Col xs={8}>
-          <Card style={{ borderRadius: 12, borderLeft: '4px solid #f59e0b' }} styles={{ body: { padding: '16px 20px' } }}>
+          <Card className="stat-card-amber" styles={{ body: { padding: '16px 20px' } }}>
             <Statistic title="Lowest Price" value={lowest} precision={2} prefix="₱" valueStyle={{ color: '#f59e0b' }} />
           </Card>
         </Col>
       </Row>
 
-      <Card styles={{ body: { padding: 20 } }} style={{ borderRadius: 12 }}>
+      <Card styles={{ body: { padding: 20 } }} className="card-rounded">
         <Table
           rowKey="id"
           columns={columns}
@@ -164,8 +164,8 @@ export default function PriceHistoryPage() {
         footer={null}
         destroyOnClose
       >
-        <Card size="small" style={{ marginBottom: 16, background: '#f0f9ff', borderColor: '#bae6fd', borderRadius: 10 }}>
-          <DollarOutlined style={{ color: '#0284c7', marginRight: 8 }} />
+        <Card size="small" className="info-card-blue">
+          <DollarOutlined className="icon-blue" style={{ marginRight: 8 }} />
           <Text>Set the buying price for copra per kilogram. A new price will be effective from the selected date.</Text>
         </Card>
         <Form form={form} layout="vertical" onFinish={handleSetPrice}>
@@ -187,11 +187,11 @@ export default function PriceHistoryPage() {
           <Form.Item name="notes" label="Notes (optional)">
             <Input placeholder="e.g. Market price today" style={{ borderRadius: 8 }} />
           </Form.Item>
-          <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+          <Form.Item className="form-footer">
             <Space>
               <Button onClick={() => setModalOpen(false)}>Cancel</Button>
               <Button type="primary" htmlType="submit"
-                style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', border: 'none' }}>
+                className="gradient-btn-submit">
                 Set Price
               </Button>
             </Space>

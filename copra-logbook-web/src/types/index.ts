@@ -17,7 +17,7 @@ export interface AuthUser {
 }
 
 // ─── Seller ─────────────────────────────────────────────
-export type SellerType = 'Seller' | 'Koprasero' | 'Partidaryo';
+export type SellerType = 'Seller' | 'Koprasero';
 
 export interface Seller {
   id: string;
@@ -26,6 +26,9 @@ export interface Seller {
   contactNumber: string;
   type: SellerType;
   logbookPageNumber: string | null;
+  areaName: string | null;
+  parentSellerId: string | null;
+  parentSellerName: string | null;
   createdAt: string;
 }
 
@@ -35,6 +38,8 @@ export interface CreateSellerRequest {
   contactNumber?: string;
   type?: SellerType;
   logbookPageNumber?: string;
+  areaName?: string;
+  parentSellerId?: string;
 }
 
 export interface UpdateSellerRequest {
@@ -43,16 +48,36 @@ export interface UpdateSellerRequest {
   contactNumber?: string;
   type: SellerType;
   logbookPageNumber?: string;
+  areaName?: string;
+  parentSellerId?: string | null;
+}
+
+export interface SellerMember {
+  id: string;
+  fullName: string;
+  address: string | null;
+  contactNumber: string | null;
+  type: string;
+  logbookPageNumber: string | null;
+  areaName: string | null;
+  outstandingBalance: number;
+  createdAt: string;
 }
 
 export interface SellerProfile extends Seller {
   transactions: Transaction[];
   credits: Credit[];
+  members: SellerMember[];
   totalWeightSold: number;
   totalAmountEarned: number;
   totalBorrowed: number;
   totalPaid: number;
   outstandingBalance: number;
+}
+
+export interface TransferMemberRequest {
+  memberSellerId: string;
+  newParentSellerId: string;
 }
 
 // ─── Transaction ────────────────────────────────────────
@@ -98,6 +123,9 @@ export interface Credit {
   totalPaid: number;
   balanceRemaining: number;
   createdAt: string;
+  interest10Pct: number;
+  interest20Pct: number;
+  monthsElapsed: number;
 }
 
 export interface CreateCreditRequest {

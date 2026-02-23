@@ -63,39 +63,17 @@ export default function AppLayout() {
         breakpoint="lg"
         onBreakpoint={(broken) => setCollapsed(broken)}
         width={260}
-        style={{
-          background: 'linear-gradient(180deg, #0f172a 0%, #1e293b 100%)',
-          borderRight: 'none',
-          overflow: 'auto',
-          position: 'fixed',
-          left: 0,
-          top: 0,
-          bottom: 0,
-          zIndex: 100,
-        }}
+        className="app-sider"
       >
         <div
-          style={{
-            height: 64,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'flex-start',
-            padding: collapsed ? '0' : '0 24px',
-            borderBottom: '1px solid rgba(255,255,255,0.06)',
-          }}
+          className={`app-logo-bar ${collapsed ? 'app-logo-bar--collapsed' : 'app-logo-bar--expanded'}`}
         >
-          <div style={{
-            width: 36, height: 36, borderRadius: 10,
-            background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 18, flexShrink: 0,
-            boxShadow: '0 4px 12px rgba(99,102,241,0.3)',
-          }}>
+          <div className="app-logo-icon">
             🥥
           </div>
           {!collapsed && (
-            <div style={{ marginLeft: 12 }}>
-              <Text strong style={{ color: '#fff', fontSize: 16, letterSpacing: '-0.3px' }}>
+            <div>
+              <Text strong className="app-logo-text">
                 Copra Logbook
               </Text>
             </div>
@@ -103,10 +81,7 @@ export default function AppLayout() {
         </div>
 
         {!collapsed && (
-          <div style={{
-            padding: '16px 24px 8px', fontSize: 10, fontWeight: 600,
-            color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '1.5px',
-          }}>
+          <div className="app-nav-label">
             Navigation
           </div>
         )}
@@ -116,34 +91,22 @@ export default function AppLayout() {
           selectedKeys={[location.pathname]}
           items={menuItems}
           onClick={({ key }) => navigate(key)}
-          style={{
-            background: 'transparent',
-            borderRight: 0,
-            padding: '0 8px',
-          }}
+          className="app-sidebar-menu"
           theme="dark"
         />
 
         {/* Bottom user section */}
         {!collapsed && (
-          <div style={{
-            position: 'absolute', bottom: 0, left: 0, right: 0,
-            padding: '16px 20px',
-            borderTop: '1px solid rgba(255,255,255,0.06)',
-            background: 'rgba(0,0,0,0.15)',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Avatar size={32} style={{
-                background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-                fontSize: 13, fontWeight: 600,
-              }}>
+          <div className="app-user-section">
+            <div className="app-user-row">
+              <Avatar size={32} className="app-user-avatar">
                 {initials}
               </Avatar>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <Text ellipsis style={{ color: '#fff', fontSize: 13, display: 'block', fontWeight: 500 }}>
+              <div className="flex-1-truncate">
+                <Text ellipsis className="app-user-name">
                   {user?.fullName}
                 </Text>
-                <Text style={{ color: 'rgba(255,255,255,0.4)', fontSize: 11 }}>
+                <Text className="app-user-role">
                   {user?.role}
                 </Text>
               </div>
@@ -152,32 +115,18 @@ export default function AppLayout() {
         )}
       </Sider>
       <Layout style={{ marginLeft: collapsed ? 80 : 260, transition: 'margin-left 0.2s' }}>
-        <Header
-          style={{
-            padding: '0 28px',
-            background: '#fff',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            borderBottom: '1px solid #f0f0f0',
-            height: 64,
-            position: 'sticky',
-            top: 0,
-            zIndex: 99,
-            boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
-          }}
-        >
+        <Header className="app-header">
           <Button
             type="text"
             icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             onClick={() => setCollapsed(!collapsed)}
-            style={{ fontSize: 16, width: 40, height: 40 }}
+            className="app-header-btn"
           />
           <Space size={8}>
             <Button
               type="text"
               icon={<BellOutlined />}
-              style={{ width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              className="app-header-bell"
             />
             <Dropdown
               menu={{
@@ -202,19 +151,14 @@ export default function AppLayout() {
             >
               <Avatar
                 size={36}
-                style={{
-                  background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  fontSize: 14,
-                }}
+                className="app-header-avatar"
               >
                 {initials}
               </Avatar>
             </Dropdown>
           </Space>
         </Header>
-        <Content style={{ margin: 28, minHeight: 280 }}>
+        <Content className="app-content">
           <Outlet />
         </Content>
       </Layout>

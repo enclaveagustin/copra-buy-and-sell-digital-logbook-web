@@ -31,7 +31,6 @@ const { Title, Text } = Typography;
 const SELLER_TYPE_COLORS: Record<SellerType, string> = {
   Seller: 'blue',
   Koprasero: 'green',
-  Partidaryo: 'purple',
 };
 
 export default function SellersPage() {
@@ -44,6 +43,7 @@ export default function SellersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Seller | null>(null);
   const [duplicateWarning, setDuplicateWarning] = useState<Seller[]>([]);
+  const [selectedType, setSelectedType] = useState<SellerType>('Seller');
   const [form] = Form.useForm();
 
   const fetchSellers = useCallback(async () => {
@@ -76,6 +76,7 @@ export default function SellersPage() {
   const openCreate = () => {
     setEditing(null);
     setDuplicateWarning([]);
+    setSelectedType('Seller');
     form.resetFields();
     form.setFieldsValue({ type: 'Seller' });
     setModalOpen(true);
@@ -84,7 +85,11 @@ export default function SellersPage() {
   const openEdit = (seller: Seller) => {
     setEditing(seller);
     setDuplicateWarning([]);
-    form.setFieldsValue(seller);
+    setSelectedType(seller.type);
+    form.setFieldsValue({
+      ...seller,
+      parentSellerId: seller.parentSellerId || undefined,
+    });
     setModalOpen(true);
   };
 
@@ -94,6 +99,10 @@ export default function SellersPage() {
 
   const handleSave = async (values: CreateSellerRequest) => {
     try {
+      // Clear parent seller if Koprasero type (koprasero can't be under another koprasero)
+      if (values.type === 'Koprasero') {
+        values.parentSellerId = undefined;
+      }
       if (editing) {
         await sellersApi.update(editing.id, values as UpdateSellerRequest);
         message.success('Seller updated');
@@ -121,20 +130,32 @@ export default function SellersPage() {
 
   const sellerCount = sellers.filter(s => s.type === 'Seller').length;
   const kopraseroCount = sellers.filter(s => s.type === 'Koprasero').length;
-  const partidaryoCount = sellers.filter(s => s.type === 'Partidaryo').length;
+  const kopraseroList = sellers.filter(s => s.type === 'Koprasero');
 
   const columns: ColumnsType<Seller> = [
     {
-      title: 'Page #',
-      dataIndex: 'logbookPageNumber',
-      width: 80,
-      render: (val: string | null) => val ? <Tag>{val}</Tag> : '-',
+      title: 'Page / Area',
+      key: 'pageArea',
+      width: 160,
+      render: (_, record) => {
+        const parts: string[] = [];
+        if (record.logbookPageNumber) parts.push(`Page ${record.logbookPageNumber}`);
+        if (record.areaName) parts.push(record.areaName);
+        return parts.length > 0 ? <Tag>{parts.join(' – ')}</Tag> : '-';
+      },
     },
     {
       title: 'Full Name',
       dataIndex: 'fullName',
       sorter: (a, b) => a.fullName.localeCompare(b.fullName),
-      render: (val: string) => <Text strong>{val}</Text>,
+      render: (val: string, record) => (
+        <div>
+          <Text strong>{val}</Text>
+          {record.parentSellerName && (
+            <div><Text type="secondary" style={{ fontSize: 12 }}>under {record.parentSellerName}</Text></div>
+          )}
+        </div>
+      ),
     },
     {
       title: 'Type',
@@ -143,7 +164,6 @@ export default function SellersPage() {
       filters: [
         { text: 'Seller', value: 'Seller' },
         { text: 'Koprasero', value: 'Koprasero' },
-        { text: 'Partidaryo', value: 'Partidaryo' },
       ],
       onFilter: (value, record) => record.type === value,
       render: (val: SellerType) => <Tag color={SELLER_TYPE_COLORS[val]}>{val}</Tag>,
@@ -153,7 +173,7 @@ export default function SellersPage() {
     {
       title: 'Registered',
       dataIndex: 'createdAt',
-      render: (val: string) => dayjs(val).format('MMM D, YYYY'),
+      render: (val: string) => dayjs(val).format('MM/DD/YY'),
       sorter: (a, b) => dayjs(a.createdAt).unix() - dayjs(b.createdAt).unix(),
     },
     {
@@ -176,41 +196,36 @@ export default function SellersPage() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+      <div className="page-header">
         <div>
-          <Title level={4} style={{ margin: 0, fontWeight: 700 }}>Sellers</Title>
+          <Title level={4} className="page-title">Sellers</Title>
           <Text type="secondary">Manage your copra sellers and suppliers</Text>
         </div>
         <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}
-          style={{ borderRadius: 8, height: 40, fontWeight: 600, background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', border: 'none' }}>
+          className="gradient-btn">
           Add Seller
         </Button>
       </div>
 
-      <Row gutter={16} style={{ marginBottom: 20 }}>
-        <Col xs={12} sm={6}>
-          <Card styles={{ body: { padding: '16px 20px' } }} style={{ borderRadius: 12, borderLeft: '4px solid #6366f1' }}>
-            <Statistic title="Total" value={sellers.length} prefix={<TeamOutlined style={{ color: '#6366f1' }} />} />
+      <Row gutter={16} className="section-gap">
+        <Col xs={12} sm={8}>
+          <Card styles={{ body: { padding: '16px 20px' } }} className="stat-card-indigo">
+            <Statistic title="Total" value={sellers.length} prefix={<TeamOutlined className="icon-indigo" />} />
           </Card>
         </Col>
-        <Col xs={12} sm={6}>
-          <Card styles={{ body: { padding: '16px 20px' } }} style={{ borderRadius: 12, borderLeft: '4px solid #3b82f6' }}>
+        <Col xs={12} sm={8}>
+          <Card styles={{ body: { padding: '16px 20px' } }} className="stat-card-blue">
             <Statistic title="Sellers" value={sellerCount} valueStyle={{ color: '#3b82f6' }} />
           </Card>
         </Col>
-        <Col xs={12} sm={6}>
-          <Card styles={{ body: { padding: '16px 20px' } }} style={{ borderRadius: 12, borderLeft: '4px solid #10b981' }}>
+        <Col xs={12} sm={8}>
+          <Card styles={{ body: { padding: '16px 20px' } }} className="stat-card-green">
             <Statistic title="Koprasero" value={kopraseroCount} valueStyle={{ color: '#10b981' }} />
-          </Card>
-        </Col>
-        <Col xs={12} sm={6}>
-          <Card styles={{ body: { padding: '16px 20px' } }} style={{ borderRadius: 12, borderLeft: '4px solid #8b5cf6' }}>
-            <Statistic title="Partidaryo" value={partidaryoCount} valueStyle={{ color: '#8b5cf6' }} />
           </Card>
         </Col>
       </Row>
 
-      <Card styles={{ body: { padding: 20 } }} style={{ borderRadius: 12 }}>
+      <Card styles={{ body: { padding: 20 } }} className="card-rounded">
         <Tabs
           activeKey={typeFilter || 'all'}
           onChange={(key) => setTypeFilter(key === 'all' ? undefined : key)}
@@ -218,16 +233,15 @@ export default function SellersPage() {
             { key: 'all', label: `All (${sellers.length})` },
             { key: 'Seller', label: `Sellers (${sellerCount})` },
             { key: 'Koprasero', label: `Koprasero (${kopraseroCount})` },
-            { key: 'Partidaryo', label: `Partidaryo (${partidaryoCount})` },
           ]}
           style={{ marginBottom: 16 }}
         />
         <Input
           placeholder="Search by name..."
-          prefix={<SearchOutlined style={{ color: '#9ca3af' }} />}
+          prefix={<SearchOutlined className="text-muted-icon" />}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          style={{ marginBottom: 16, maxWidth: 320, borderRadius: 8, height: 40 }}
+          className="search-input"
           allowClear
         />
         <Table
@@ -252,10 +266,10 @@ export default function SellersPage() {
             <Alert
               type="warning"
               showIcon
-              style={{ marginBottom: 16 }}
+              className="mb-16"
               message="Similar names found"
               description={
-                <ul style={{ margin: 0, paddingLeft: 20 }}>
+                <ul className="warning-list">
                   {duplicateWarning.map(s => (
                     <li key={s.id}>{s.fullName} ({s.type}) - Page {s.logbookPageNumber || 'N/A'}</li>
                   ))}
@@ -272,35 +286,55 @@ export default function SellersPage() {
               >
                 <Input 
                   placeholder="e.g. Juan dela Cruz" 
-                  style={{ borderRadius: 8 }}
+                  className="input-rounded"
                   onChange={handleNameChange}
                 />
               </Form.Item>
             </Col>
             <Col span={8}>
               <Form.Item name="logbookPageNumber" label="Page #">
-                <Input placeholder="e.g. 25" style={{ borderRadius: 8 }} />
+                <Input placeholder="e.g. 25" className="input-rounded" />
               </Form.Item>
             </Col>
           </Row>
-          <Form.Item name="type" label="Type" rules={[{ required: true }]}>
-            <Select style={{ borderRadius: 8 }}>
-              <Select.Option value="Seller">Seller</Select.Option>
-              <Select.Option value="Koprasero">Koprasero</Select.Option>
-              <Select.Option value="Partidaryo">Partidaryo</Select.Option>
-            </Select>
-          </Form.Item>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="areaName" label="Area Name">
+                <Input placeholder="e.g. Tuboran Area" className="input-rounded" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="type" label="Type" rules={[{ required: true }]}>
+                <Select className="input-rounded" onChange={(val: SellerType) => setSelectedType(val)}>
+                  <Select.Option value="Seller">Seller</Select.Option>
+                  <Select.Option value="Koprasero">Koprasero</Select.Option>
+                </Select>
+              </Form.Item>
+            </Col>
+          </Row>
+          {selectedType === 'Seller' && kopraseroList.length > 0 && (
+            <Form.Item name="parentSellerId" label="Under Koprasero (optional)">
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder="Select koprasero..."
+                className="input-rounded"
+                options={kopraseroList.map(k => ({ value: k.id, label: k.fullName }))}
+              />
+            </Form.Item>
+          )}
           <Form.Item name="address" label="Address">
-            <Input placeholder="e.g. Davao City" style={{ borderRadius: 8 }} />
+            <Input placeholder="e.g. Davao City" className="input-rounded" />
           </Form.Item>
           <Form.Item name="contactNumber" label="Contact Number">
-            <Input placeholder="e.g. 09171234567" style={{ borderRadius: 8 }} />
+            <Input placeholder="e.g. 09171234567" className="input-rounded" />
           </Form.Item>
-          <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+          <Form.Item className="form-footer">
             <Space>
               <Button onClick={() => { setModalOpen(false); setDuplicateWarning([]); }}>Cancel</Button>
               <Button type="primary" htmlType="submit"
-                style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', border: 'none' }}>
+                className="gradient-btn-submit">
                 {editing ? 'Update' : 'Create'}
               </Button>
             </Space>

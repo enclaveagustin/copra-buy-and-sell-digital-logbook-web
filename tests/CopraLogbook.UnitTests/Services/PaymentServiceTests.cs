@@ -40,9 +40,11 @@ public class PaymentServiceTests : IDisposable
         var credit = new Credit
         {
             TransactionId = transaction.Id,
+            SellerId = seller.Id,
             AmountBorrowed = borrowed,
+            DateIssued = DateTime.UtcNow, // Recent → 10% interest
         };
-        credit.ComputeInterest();
+        credit.ComputeInterest(DateTime.UtcNow);
         _db.Credits.Add(credit);
 
         await _db.SaveChangesAsync();

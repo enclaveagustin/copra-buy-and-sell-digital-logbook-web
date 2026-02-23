@@ -22,13 +22,35 @@ public class Credit : BaseEntity
     public ICollection<Payment> Payments { get; set; } = new List<Payment>();
 
     /// <summary>
-    /// Computes interest fields based on AmountBorrowed.
-    /// Call this when creating a new credit.
+    /// Computes interest based on months elapsed since DateIssued.
+    /// Months 1-8: 10% flat of AmountBorrowed.
+    /// Beyond 8 months: 20% flat of AmountBorrowed.
     /// </summary>
-    public void ComputeInterest()
+    public void ComputeInterest(DateTime? asOfDate = null)
     {
-        InterestRate = 0.10m;
-        InterestAmount = Math.Round(AmountBorrowed * InterestRate, 2);
+        var referenceDate = asOfDate ?? DateTime.UtcNow;
+        var monthsElapsed = GetMonthsElapsed(DateIssued, referenceDate);
+
+        if (monthsElapsed > 8)
+        {
+            InterestRate = 0.20m;
+            InterestAmount = Math.Round(AmountBorrowed * 0.20m, 2);
+        }
+        else
+        {
+            InterestRate = 0.10m;
+            InterestAmount = Math.Round(AmountBorrowed * 0.10m, 2);
+        }
+
         TotalWithInterest = AmountBorrowed + InterestAmount;
+    }
+
+    /// <summary>
+    /// Returns the number of whole months between two dates.
+    /// </summary>
+    public static int GetMonthsElapsed(DateTime startDate, DateTime endDate)
+    {
+        if (endDate < startDate) return 0;
+        return ((endDate.Year - startDate.Year) * 12) + endDate.Month - startDate.Month;
     }
 }

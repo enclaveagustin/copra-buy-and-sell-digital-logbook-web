@@ -6,13 +6,13 @@ namespace CopraLogbook.UnitTests.Domain;
 public class CreditTests
 {
     [Fact]
-    public void ComputeInterest_ShouldCalculate10Percent()
+    public void ComputeInterest_Within8Months_ShouldCalculate10Percent()
     {
-        // Arrange
-        var credit = new Credit { AmountBorrowed = 1000m };
+        // Arrange — DateIssued is "now", so months elapsed = 0 → 10%
+        var credit = new Credit { AmountBorrowed = 1000m, DateIssued = DateTime.UtcNow };
 
         // Act
-        credit.ComputeInterest();
+        credit.ComputeInterest(DateTime.UtcNow);
 
         // Assert
         Assert.Equal(0.10m, credit.InterestRate);
@@ -21,11 +21,46 @@ public class CreditTests
     }
 
     [Fact]
+    public void ComputeInterest_Beyond8Months_ShouldCalculate20Percent()
+    {
+        // Arrange — DateIssued 12 months ago → 20%
+        var credit = new Credit { AmountBorrowed = 1000m, DateIssued = DateTime.UtcNow.AddMonths(-12) };
+
+        credit.ComputeInterest(DateTime.UtcNow);
+
+        Assert.Equal(0.20m, credit.InterestRate);
+        Assert.Equal(200m, credit.InterestAmount);
+        Assert.Equal(1200m, credit.TotalWithInterest);
+    }
+
+    [Fact]
+    public void ComputeInterest_Exactly8Months_ShouldBe10Percent()
+    {
+        var credit = new Credit { AmountBorrowed = 1000m, DateIssued = DateTime.UtcNow.AddMonths(-8) };
+
+        credit.ComputeInterest(DateTime.UtcNow);
+
+        Assert.Equal(0.10m, credit.InterestRate);
+        Assert.Equal(100m, credit.InterestAmount);
+    }
+
+    [Fact]
+    public void ComputeInterest_9Months_ShouldBe20Percent()
+    {
+        var credit = new Credit { AmountBorrowed = 1000m, DateIssued = DateTime.UtcNow.AddMonths(-9) };
+
+        credit.ComputeInterest(DateTime.UtcNow);
+
+        Assert.Equal(0.20m, credit.InterestRate);
+        Assert.Equal(200m, credit.InterestAmount);
+    }
+
+    [Fact]
     public void ComputeInterest_ZeroAmount_ShouldReturnZero()
     {
-        var credit = new Credit { AmountBorrowed = 0m };
+        var credit = new Credit { AmountBorrowed = 0m, DateIssued = DateTime.UtcNow };
 
-        credit.ComputeInterest();
+        credit.ComputeInterest(DateTime.UtcNow);
 
         Assert.Equal(0m, credit.InterestAmount);
         Assert.Equal(0m, credit.TotalWithInterest);
@@ -34,9 +69,9 @@ public class CreditTests
     [Fact]
     public void ComputeInterest_ShouldRoundToTwoDecimals()
     {
-        var credit = new Credit { AmountBorrowed = 333.33m };
+        var credit = new Credit { AmountBorrowed = 333.33m, DateIssued = DateTime.UtcNow };
 
-        credit.ComputeInterest();
+        credit.ComputeInterest(DateTime.UtcNow);
 
         Assert.Equal(33.33m, credit.InterestAmount);
         Assert.Equal(366.66m, credit.TotalWithInterest);
@@ -45,12 +80,22 @@ public class CreditTests
     [Fact]
     public void ComputeInterest_LargeAmount_ShouldBeAccurate()
     {
-        var credit = new Credit { AmountBorrowed = 50000m };
+        var credit = new Credit { AmountBorrowed = 50000m, DateIssued = DateTime.UtcNow };
 
-        credit.ComputeInterest();
+        credit.ComputeInterest(DateTime.UtcNow);
 
         Assert.Equal(5000m, credit.InterestAmount);
         Assert.Equal(55000m, credit.TotalWithInterest);
+    }
+
+    [Fact]
+    public void GetMonthsElapsed_ShouldReturnCorrectMonths()
+    {
+        var start = new DateTime(2025, 1, 15);
+        Assert.Equal(0, Credit.GetMonthsElapsed(start, new DateTime(2025, 1, 20)));
+        Assert.Equal(1, Credit.GetMonthsElapsed(start, new DateTime(2025, 2, 15)));
+        Assert.Equal(8, Credit.GetMonthsElapsed(start, new DateTime(2025, 9, 15)));
+        Assert.Equal(12, Credit.GetMonthsElapsed(start, new DateTime(2026, 1, 15)));
     }
 
     [Fact]

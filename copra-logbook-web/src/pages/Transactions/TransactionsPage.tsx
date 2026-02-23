@@ -139,7 +139,7 @@ export default function TransactionsPage() {
           <div class="title">COPRA TRANSACTION</div>
           <div class="subtitle">Official Receipt</div>
         </div>
-        <div class="row"><span class="label">Date:</span><span class="value">${dayjs(txn.date).format('MMM DD, YYYY')}</span></div>
+        <div class="row"><span class="label">Date:</span><span class="value">${dayjs(txn.date).format('MM/DD/YY')}</span></div>
         <div class="row"><span class="label">Receipt #:</span><span class="value">${txn.id.slice(0, 8).toUpperCase()}</span></div>
         <div class="divider"></div>
         <div class="row"><span class="label">Seller:</span><span class="value">${txn.sellerName}</span></div>
@@ -193,7 +193,7 @@ export default function TransactionsPage() {
     {
       title: 'Date',
       dataIndex: 'date',
-      render: (val: string) => dayjs(val).format('MMM D, YYYY'),
+      render: (val: string) => dayjs(val).format('MM/DD/YY'),
       sorter: (a, b) => dayjs(a.date).unix() - dayjs(b.date).unix(),
       defaultSortOrder: 'descend',
     },
@@ -264,28 +264,28 @@ export default function TransactionsPage() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+      <div className="page-header">
         <div>
-          <Title level={4} style={{ margin: 0, fontWeight: 700 }}>Transactions</Title>
+          <Title level={4} className="page-title">Transactions</Title>
           <Text type="secondary">Track all copra buy transactions</Text>
         </div>
         <Space>
           <Tooltip title="Export filtered transactions to CSV">
-            <Button icon={<DownloadOutlined />} onClick={handleExportCsv} style={{ borderRadius: 8, height: 40 }}>
+            <Button icon={<DownloadOutlined />} onClick={handleExportCsv} className="btn-rounded">
               Export CSV
             </Button>
           </Tooltip>
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}
-            style={{ borderRadius: 8, height: 40, fontWeight: 600, background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', border: 'none' }}>
+            className="gradient-btn">
             New Transaction
           </Button>
         </Space>
       </div>
 
       {/* Filters */}
-      <Card styles={{ body: { padding: '12px 20px' } }} style={{ borderRadius: 12, marginBottom: 16 }}>
+      <Card styles={{ body: { padding: '12px 20px' } }} className="filter-card">
         <Space wrap>
-          <FilterOutlined style={{ color: '#9ca3af' }} />
+          <FilterOutlined className="text-muted-icon" />
           <RangePicker
             value={dateRange}
             onChange={(vals) => setDateRange(vals as [dayjs.Dayjs, dayjs.Dayjs] | null)}
@@ -296,7 +296,7 @@ export default function TransactionsPage() {
           <Select
             placeholder="Filter by seller"
             allowClear
-            style={{ width: 200, borderRadius: 8 }}
+            style={{ width: 200 }}
             value={sellerFilter}
             onChange={setSellerFilter}
             showSearch
@@ -314,25 +314,25 @@ export default function TransactionsPage() {
         </Space>
       </Card>
 
-      <Row gutter={16} style={{ marginBottom: 20 }}>
+      <Row gutter={16} className="section-gap">
         <Col xs={8}>
-          <Card styles={{ body: { padding: '16px 20px' } }} style={{ borderRadius: 12, borderLeft: '4px solid #6366f1' }}>
-            <Statistic title="Filtered Transactions" value={filtered.length} prefix={<ShoppingCartOutlined style={{ color: '#6366f1' }} />} />
+          <Card styles={{ body: { padding: '16px 20px' } }} className="stat-card-indigo">
+            <Statistic title="Filtered Transactions" value={filtered.length} prefix={<ShoppingCartOutlined className="icon-indigo" />} />
           </Card>
         </Col>
         <Col xs={8}>
-          <Card styles={{ body: { padding: '16px 20px' } }} style={{ borderRadius: 12, borderLeft: '4px solid #10b981' }}>
+          <Card styles={{ body: { padding: '16px 20px' } }} className="stat-card-green">
             <Statistic title="Total Weight" value={totalWeight} precision={2} suffix="kg" valueStyle={{ color: '#10b981' }} />
           </Card>
         </Col>
         <Col xs={8}>
-          <Card styles={{ body: { padding: '16px 20px' } }} style={{ borderRadius: 12, borderLeft: '4px solid #f59e0b' }}>
+          <Card styles={{ body: { padding: '16px 20px' } }} className="stat-card-amber">
             <Statistic title="Total Revenue" value={totalRevenue} precision={2} prefix="₱" valueStyle={{ color: '#f59e0b' }} />
           </Card>
         </Col>
       </Row>
 
-      <Card styles={{ body: { padding: 20 } }} style={{ borderRadius: 12 }}>
+      <Card styles={{ body: { padding: 20 } }} className="card-rounded">
         <Table
           rowKey="id"
           columns={columns}
@@ -352,7 +352,7 @@ export default function TransactionsPage() {
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={3} />
                 <Table.Summary.Cell index={4} align="right">
-                  <strong style={{ color: '#6366f1' }}>₱{ta.toFixed(2)}</strong>
+                <strong className="table-summary-total">₱{ta.toFixed(2)}</strong>
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={5} colSpan={2} />
               </Table.Summary.Row>
@@ -371,8 +371,8 @@ export default function TransactionsPage() {
         width={500}
       >
         {currentPrice && (
-          <Card size="small" style={{ marginBottom: 16, background: '#f0f9ff', borderColor: '#bae6fd', borderRadius: 10 }}>
-            <DollarOutlined style={{ color: '#0284c7', marginRight: 8 }} />
+          <Card size="small" className="info-card-blue">
+            <DollarOutlined className="icon-blue" style={{ marginRight: 8 }} />
             <Text>Current price: <Text strong>₱{currentPrice.toFixed(2)} / kg</Text></Text>
           </Card>
         )}
@@ -407,7 +407,7 @@ export default function TransactionsPage() {
           </Form.Item>
 
           {estimatedTotal && (
-            <Card size="small" style={{ marginBottom: 16, background: 'linear-gradient(135deg, #ecfdf5, #d1fae5)', border: 'none', borderRadius: 10 }}>
+            <Card size="small" className="info-card-green">
               <Text strong style={{ color: '#059669', fontSize: 16 }}>Estimated Total: ₱{estimatedTotal.toFixed(2)}</Text>
             </Card>
           )}
@@ -430,11 +430,11 @@ export default function TransactionsPage() {
             <Input.TextArea rows={2} placeholder="Any remarks or notes for this transaction" style={{ borderRadius: 8 }} />
           </Form.Item>
 
-          <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+          <Form.Item className="form-footer">
             <Space>
               <Button onClick={() => setModalOpen(false)}>Cancel</Button>
               <Button type="primary" htmlType="submit"
-                style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', border: 'none' }}>
+                className="gradient-btn-submit">
                 Create Transaction
               </Button>
             </Space>

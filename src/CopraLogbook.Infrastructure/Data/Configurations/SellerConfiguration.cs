@@ -16,7 +16,17 @@ public class SellerConfiguration : IEntityTypeConfiguration<Seller>
         builder.Property(s => s.ContactNumber).HasMaxLength(20);
         builder.Property(s => s.Type).HasConversion<int>().HasDefaultValue(SellerType.Seller);
         builder.Property(s => s.LogbookPageNumber).HasMaxLength(20);
+        builder.Property(s => s.AreaName).HasMaxLength(100);
         builder.HasIndex(s => s.Type);
+
+        // Koprasero member hierarchy (self-referencing)
+        builder.HasOne(s => s.ParentSeller)
+            .WithMany(s => s.Members)
+            .HasForeignKey(s => s.ParentSellerId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasIndex(s => s.ParentSellerId);
 
         builder.HasOne(s => s.CreatedByUser)
             .WithMany(u => u.CreatedSellers)

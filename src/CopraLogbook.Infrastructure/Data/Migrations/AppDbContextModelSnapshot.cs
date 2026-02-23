@@ -220,6 +220,10 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AreaName")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ContactNumber")
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
@@ -242,6 +246,9 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("ParentSellerId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Type")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
@@ -258,6 +265,8 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
                     b.HasIndex("CreatedBy");
 
                     b.HasIndex("FullName");
+
+                    b.HasIndex("ParentSellerId");
 
                     b.HasIndex("Type");
 
@@ -448,7 +457,14 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("CopraLogbook.Domain.Entities.Seller", "ParentSeller")
+                        .WithMany("Members")
+                        .HasForeignKey("ParentSellerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("CreatedByUser");
+
+                    b.Navigation("ParentSeller");
                 });
 
             modelBuilder.Entity("CopraLogbook.Domain.Entities.Transaction", b =>
@@ -477,6 +493,8 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
             modelBuilder.Entity("CopraLogbook.Domain.Entities.Seller", b =>
                 {
                     b.Navigation("Credits");
+
+                    b.Navigation("Members");
 
                     b.Navigation("Transactions");
                 });

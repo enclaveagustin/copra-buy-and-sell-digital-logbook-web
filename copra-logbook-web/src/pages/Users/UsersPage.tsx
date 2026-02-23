@@ -95,7 +95,7 @@ export default function UsersPage() {
     {
       title: 'Created',
       dataIndex: 'createdAt',
-      render: (val: string) => dayjs(val).format('MMM D, YYYY'),
+      render: (val: string) => dayjs(val).format('MM/DD/YY'),
     },
     {
       title: 'Actions',
@@ -120,19 +120,19 @@ export default function UsersPage() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+      <div className="page-header">
         <div>
-          <Title level={4} style={{ margin: 0, fontWeight: 700 }}>User Management</Title>
+          <Title level={4} className="page-title">User Management</Title>
           <Text type="secondary">Manage system users and access</Text>
         </div>
         <Button type="primary" icon={<PlusOutlined />}
           onClick={() => { form.resetFields(); setModalOpen(true); }}
-          style={{ borderRadius: 8, height: 40, fontWeight: 600, background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', border: 'none' }}>
+          className="gradient-btn">
           Add User
         </Button>
       </div>
 
-      <Card styles={{ body: { padding: 20 } }} style={{ borderRadius: 12 }}>
+      <Card styles={{ body: { padding: 20 } }} className="card-rounded">
         <Table
           rowKey="id"
           columns={columns}
@@ -184,7 +184,7 @@ export default function UsersPage() {
               ]}
             />
           </Form.Item>
-          <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+          <Form.Item className="form-footer">
             <Space>
               <Button onClick={() => setModalOpen(false)}>Cancel</Button>
               <Button type="primary" htmlType="submit">Create</Button>

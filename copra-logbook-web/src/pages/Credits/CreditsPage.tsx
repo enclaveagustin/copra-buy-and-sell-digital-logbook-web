@@ -170,9 +170,16 @@ export default function CreditsPage() {
     },
     {
       title: 'Interest',
-      dataIndex: 'interestAmount',
-      render: (val: number) => `₱${val.toFixed(2)}`,
+      key: 'interest',
       align: 'right',
+      render: (_, record) => {
+        const rate = record.monthsElapsed > 8 ? '20%' : '10%';
+        return (
+          <Tooltip title={`${record.monthsElapsed} mo → ${rate} rate | 10%: ₱${record.interest10Pct.toFixed(2)} | 20%: ₱${record.interest20Pct.toFixed(2)}`}>
+            <span>₱{record.interestAmount.toFixed(2)} <Text type="secondary" style={{ fontSize: 11 }}>({rate})</Text></span>
+          </Tooltip>
+        );
+      },
     },
     {
       title: 'Total Due',
@@ -202,9 +209,18 @@ export default function CreditsPage() {
       render: (val: string) => <Tag color={statusColors[val]}>{val}</Tag>,
     },
     {
+      title: 'Months',
+      dataIndex: 'monthsElapsed',
+      width: 80,
+      align: 'center',
+      render: (val: number) => (
+        <Tag color={val > 8 ? 'red' : 'blue'}>{val} mo</Tag>
+      ),
+    },
+    {
       title: 'Date',
       dataIndex: 'createdAt',
-      render: (val: string) => dayjs(val).format('MMM D, YYYY'),
+      render: (val: string) => dayjs(val).format('MM/DD/YY'),
       sorter: (a, b) => dayjs(a.createdAt).unix() - dayjs(b.createdAt).unix(),
       defaultSortOrder: 'descend',
     },
@@ -232,29 +248,32 @@ export default function CreditsPage() {
       { key: 'sellerName', header: 'Seller' },
       { key: 'isFinancing', header: 'Type', format: (v) => v ? 'Financing' : 'Transaction' },
       { key: 'amountBorrowed', header: 'Amount Borrowed', format: (v) => (v as number).toFixed(2) },
-      { key: 'interestAmount', header: 'Interest', format: (v) => (v as number).toFixed(2) },
+      { key: 'monthsElapsed', header: 'Months Elapsed' },
+      { key: 'interest10Pct', header: '10% Interest', format: (v) => (v as number).toFixed(2) },
+      { key: 'interest20Pct', header: '20% Interest', format: (v) => (v as number).toFixed(2) },
+      { key: 'interestAmount', header: 'Applied Interest', format: (v) => (v as number).toFixed(2) },
       { key: 'totalWithInterest', header: 'Total Due', format: (v) => (v as number).toFixed(2) },
       { key: 'totalPaid', header: 'Total Paid', format: (v) => (v as number).toFixed(2) },
       { key: 'balanceRemaining', header: 'Balance', format: (v) => (v as number).toFixed(2) },
       { key: 'status', header: 'Status' },
-      { key: 'createdAt', header: 'Date', format: (v) => dayjs(v as string).format('YYYY-MM-DD') },
+      { key: 'createdAt', header: 'Date', format: (v) => dayjs(v as string).format('MM/DD/YY') },
     ]);
     message.success(`Exported ${filteredCredits.length} credits`);
   };
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+      <div className="page-header">
         <div>
-          <Title level={4} style={{ margin: 0, fontWeight: 700 }}>Credits / Utang</Title>
+          <Title level={4} className="page-title">Credits / Utang</Title>
           <Text type="secondary">Track seller credits, loans, and payment history</Text>
         </div>
         <Space>
-          <Button type="primary" icon={<PlusOutlined />} onClick={openFinancing} style={{ borderRadius: 8, height: 40 }}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={openFinancing} className="btn-rounded">
             Add Financing
           </Button>
           <Tooltip title="Export credits to CSV">
-            <Button icon={<DownloadOutlined />} onClick={handleExportCsv} style={{ borderRadius: 8, height: 40 }}>
+            <Button icon={<DownloadOutlined />} onClick={handleExportCsv} className="btn-rounded">
               Export CSV
             </Button>
           </Tooltip>
@@ -294,9 +313,9 @@ export default function CreditsPage() {
         ]}
       />
 
-      <Row gutter={16} style={{ marginBottom: 20 }}>
+      <Row gutter={16} className="section-gap">
         <Col xs={8}>
-          <Card styles={{ body: { padding: '16px 20px' } }} style={{ borderRadius: 12, borderLeft: '4px solid #f59e0b' }}>
+          <Card styles={{ body: { padding: '16px 20px' } }} className="stat-card-amber">
             <Statistic
               title="Total Borrowed"
               value={credits.reduce((s, c) => s + c.amountBorrowed, 0)}
@@ -307,7 +326,7 @@ export default function CreditsPage() {
           </Card>
         </Col>
         <Col xs={8}>
-          <Card styles={{ body: { padding: '16px 20px' } }} style={{ borderRadius: 12, borderLeft: '4px solid #ef4444' }}>
+          <Card styles={{ body: { padding: '16px 20px' } }} className="stat-card-red">
             <Statistic
               title="Outstanding Balance"
               value={credits.reduce((s, c) => s + c.balanceRemaining, 0)}
@@ -319,7 +338,7 @@ export default function CreditsPage() {
           </Card>
         </Col>
         <Col xs={8}>
-          <Card styles={{ body: { padding: '16px 20px' } }} style={{ borderRadius: 12, borderLeft: '4px solid #10b981' }}>
+          <Card styles={{ body: { padding: '16px 20px' } }} className="stat-card-green">
             <Statistic
               title="Fully Paid"
               value={credits.filter((c) => c.status === 'Paid').length}
@@ -330,7 +349,7 @@ export default function CreditsPage() {
         </Col>
       </Row>
 
-      <Card styles={{ body: { padding: 20 } }} style={{ borderRadius: 12 }}>
+      <Card styles={{ body: { padding: 20 } }} className="card-rounded">
         <Table
           rowKey="id"
           columns={columns}
@@ -378,7 +397,19 @@ export default function CreditsPage() {
                 <Tag color={statusColors[selectedCredit.status]}>{selectedCredit.status}</Tag>
               </Descriptions.Item>
               <Descriptions.Item label="Amount Borrowed">₱{selectedCredit.amountBorrowed.toFixed(2)}</Descriptions.Item>
-              <Descriptions.Item label="Interest (10%)">₱{selectedCredit.interestAmount.toFixed(2)}</Descriptions.Item>
+              <Descriptions.Item label="Months Elapsed">
+                <Tag color={selectedCredit.monthsElapsed > 8 ? 'red' : 'blue'}>
+                  {selectedCredit.monthsElapsed} month{selectedCredit.monthsElapsed !== 1 ? 's' : ''}
+                </Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label="10% Interest">₱{selectedCredit.interest10Pct.toFixed(2)}</Descriptions.Item>
+              <Descriptions.Item label="20% Interest">₱{selectedCredit.interest20Pct.toFixed(2)}</Descriptions.Item>
+              <Descriptions.Item label="Applied Rate" span={2}>
+                <Tag color={selectedCredit.monthsElapsed > 8 ? 'red' : 'green'}>
+                  {selectedCredit.monthsElapsed > 8 ? '20% (beyond 8 months)' : '10% (within 8 months)'}
+                </Tag>
+                {' '}→ Total Interest: <Text strong>₱{selectedCredit.interestAmount.toFixed(2)}</Text>
+              </Descriptions.Item>
               <Descriptions.Item label="Total Due">₱{selectedCredit.totalWithInterest.toFixed(2)}</Descriptions.Item>
               <Descriptions.Item label="Total Paid">₱{selectedCredit.totalPaid.toFixed(2)}</Descriptions.Item>
               <Descriptions.Item label="Balance Remaining" span={2}>
@@ -400,7 +431,7 @@ export default function CreditsPage() {
                   children: (
                     <div>
                       <Text strong>₱{p.amountPaid.toFixed(2)}</Text>
-                      <Text type="secondary"> — {dayjs(p.paymentDate).format('MMM D, YYYY')}</Text>
+                      <Text type="secondary"> — {dayjs(p.paymentDate).format('MM/DD/YY')}</Text>
                       <br />
                       <Text type="secondary" style={{ fontSize: 12 }}>
                         Balance after: ₱{p.balanceRemaining.toFixed(2)}
@@ -424,7 +455,7 @@ export default function CreditsPage() {
       >
         {selectedCredit && (
           <>
-            <Card size="small" style={{ marginBottom: 16, background: '#fff7e6' }}>
+            <Card size="small" className="info-card-yellow">
               <Text>
                 Balance remaining: <Text strong type="danger">₱{selectedCredit.balanceRemaining.toFixed(2)}</Text>
               </Text>
@@ -459,7 +490,7 @@ export default function CreditsPage() {
                   placeholder={`Max: ₱${selectedCredit.balanceRemaining.toFixed(2)}`}
                 />
               </Form.Item>
-              <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+              <Form.Item className="form-footer">
                 <Space>
                   <Button onClick={() => setPayModalOpen(false)}>Cancel</Button>
                   <Button type="primary" htmlType="submit">Record Payment</Button>
@@ -511,7 +542,7 @@ export default function CreditsPage() {
           >
             <Input.TextArea rows={2} placeholder="Purpose of loan, notes, etc." />
           </Form.Item>
-          <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+          <Form.Item className="form-footer">
             <Space>
               <Button onClick={() => setFinancingModalOpen(false)}>Cancel</Button>
               <Button type="primary" htmlType="submit">Add Financing</Button>

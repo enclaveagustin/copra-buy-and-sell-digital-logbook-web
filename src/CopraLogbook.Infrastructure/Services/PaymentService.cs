@@ -39,7 +39,10 @@ public class PaymentService : IPaymentService
         if (credit.Status == CreditStatus.Paid)
             throw new BusinessRuleException("This credit has already been fully paid.");
 
-        // Calculate current balance
+        // Recompute interest dynamically based on months elapsed
+        credit.ComputeInterest(DateTime.UtcNow);
+
+        // Calculate current balance with dynamically computed interest
         var totalPaid = credit.Payments.Sum(p => p.AmountPaid);
         var currentBalance = credit.TotalWithInterest - totalPaid;
 

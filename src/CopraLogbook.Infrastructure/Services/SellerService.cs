@@ -16,7 +16,7 @@ public class SellerService : ISellerService
 
     public async Task<PagedResponse<SellerResponse>> GetAllAsync(PagedRequest request, string? type = null)
     {
-        var query = _db.Sellers.AsQueryable();
+        var query = _db.Sellers.Include(s => s.ParentSeller).AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(request.Search))
             query = query.Where(s => s.FullName.Contains(request.Search));
@@ -29,7 +29,10 @@ public class SellerService : ISellerService
             .OrderBy(s => s.FullName)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
-            .Select(s => new SellerResponse(s.Id, s.FullName, s.Address, s.ContactNumber, s.Type.ToString(), s.LogbookPageNumber, s.CreatedAt))
+            .Select(s => new SellerResponse(s.Id, s.FullName, s.Address, s.ContactNumber,
+                s.Type.ToString(), s.LogbookPageNumber, s.AreaName,
+                s.ParentSellerId, s.ParentSeller != null ? s.ParentSeller.FullName : null,
+                s.CreatedAt))
             .ToListAsync();
 
         return new PagedResponse<SellerResponse>(items, total, request.Page, request.PageSize);
@@ -37,14 +40,19 @@ public class SellerService : ISellerService
 
     public async Task<SellerResponse> GetByIdAsync(Guid id)
     {
-        var seller = await _db.Sellers.FindAsync(id)
+        var seller = await _db.Sellers.Include(s => s.ParentSeller).FirstOrDefaultAsync(s => s.Id == id)
             ?? throw new EntityNotFoundException("Seller", id);
-        return new SellerResponse(seller.Id, seller.FullName, seller.Address, seller.ContactNumber, seller.Type.ToString(), seller.LogbookPageNumber, seller.CreatedAt);
+        return new SellerResponse(seller.Id, seller.FullName, seller.Address, seller.ContactNumber,
+            seller.Type.ToString(), seller.LogbookPageNumber, seller.AreaName,
+            seller.ParentSellerId, seller.ParentSeller?.FullName,
+            seller.CreatedAt);
     }
 
     public async Task<SellerProfileResponse> GetProfileAsync(Guid id)
     {
         var seller = await _db.Sellers
+            .Include(s => s.ParentSeller)
+            .Include(s => s.Members).ThenInclude(m => m.Credits).ThenInclude(c => c.Payments)
             .Include(s => s.Transactions)
             .Include(s => s.Credits)
                 .ThenInclude(c => c.Payments)
@@ -59,35 +67,80 @@ public class SellerService : ISellerService
                 t.HasCredit, t.SignaturePath, t.Notes, t.CreatedAt))
             .ToList();
 
+        var now = DateTime.UtcNow;
         var credits = seller.Credits
             .OrderByDescending(c => c.DateIssued)
             .Select(c => {
+                var monthsElapsed = Credit.GetMonthsElapsed(c.DateIssued, now);
+                var interest10 = Math.Round(c.AmountBorrowed * 0.10m, 2);
+                var interest20 = Math.Round(c.AmountBorrowed * 0.20m, 2);
+
+                decimal interestRate, interestAmount, totalWithInterest;
+                if (c.Status == CreditStatus.Paid)
+                {
+                    interestRate = c.InterestRate;
+                    interestAmount = c.InterestAmount;
+                    totalWithInterest = c.TotalWithInterest;
+                }
+                else
+                {
+                    interestRate = monthsElapsed > 8 ? 0.20m : 0.10m;
+                    interestAmount = monthsElapsed > 8 ? interest20 : interest10;
+                    totalWithInterest = c.AmountBorrowed + interestAmount;
+                }
+
                 var totalPaid = c.Payments.Sum(p => p.AmountPaid);
-                var balance = c.TotalWithInterest - totalPaid;
+                var balance = totalWithInterest - totalPaid;
                 return new CreditResponse(
                     c.Id, c.SellerId, c.TransactionId, seller.FullName,
-                    c.DateIssued, c.AmountBorrowed, c.InterestRate, c.InterestAmount,
-                    c.TotalWithInterest, c.Status.ToString(), c.Remarks, c.IsFinancing,
-                    totalPaid, balance, c.CreatedAt);
+                    c.DateIssued, c.AmountBorrowed, interestRate, interestAmount,
+                    totalWithInterest, c.Status.ToString(), c.Remarks, c.IsFinancing,
+                    totalPaid, Math.Max(balance, 0), c.CreatedAt,
+                    interest10, interest20, monthsElapsed);
+            })
+            .ToList();
+
+        // Koprasero members
+        var members = seller.Members
+            .Where(m => !m.IsDeleted)
+            .OrderBy(m => m.FullName)
+            .Select(m => {
+                var totalBorrowed = m.Credits.Sum(c => c.TotalWithInterest);
+                var totalMemberPaid = m.Credits.SelectMany(c => c.Payments).Sum(p => p.AmountPaid);
+                return new SellerMemberResponse(m.Id, m.FullName, m.Address, m.ContactNumber,
+                    m.Type.ToString(), m.LogbookPageNumber, m.AreaName,
+                    totalBorrowed - totalMemberPaid, m.CreatedAt);
             })
             .ToList();
 
         var totalWeightSold = seller.Transactions.Sum(t => t.WeightKg);
         var totalAmountEarned = seller.Transactions.Sum(t => t.TotalAmount);
-        var totalBorrowed = seller.Credits.Sum(c => c.TotalWithInterest);
-        var totalPaid = seller.Credits.SelectMany(c => c.Payments).Sum(p => p.AmountPaid);
-        var outstandingBalance = totalBorrowed - totalPaid;
+        var totalBorrowedAll = credits.Sum(c => c.TotalWithInterest);
+        var totalPaidAll = credits.Sum(c => c.TotalPaid);
+        var outstandingBalance = totalBorrowedAll - totalPaidAll;
 
         return new SellerProfileResponse(
             seller.Id, seller.FullName, seller.Address, seller.ContactNumber,
-            seller.Type.ToString(), seller.LogbookPageNumber, seller.CreatedAt,
-            transactions, credits,
-            totalWeightSold, totalAmountEarned, totalBorrowed, totalPaid, outstandingBalance);
+            seller.Type.ToString(), seller.LogbookPageNumber, seller.AreaName,
+            seller.ParentSellerId, seller.ParentSeller?.FullName,
+            seller.CreatedAt,
+            transactions, credits, members,
+            totalWeightSold, totalAmountEarned, totalBorrowedAll, totalPaidAll, outstandingBalance);
     }
 
     public async Task<SellerResponse> CreateAsync(CreateSellerRequest request, Guid userId)
     {
         var sellerType = Enum.TryParse<SellerType>(request.Type, true, out var type) ? type : SellerType.Seller;
+
+        // Validate parent seller if provided
+        Seller? parentSeller = null;
+        if (request.ParentSellerId.HasValue)
+        {
+            parentSeller = await _db.Sellers.FindAsync(request.ParentSellerId.Value)
+                ?? throw new EntityNotFoundException("Parent Seller (Koprasero)", request.ParentSellerId.Value);
+            if (parentSeller.Type != SellerType.Koprasero)
+                throw new BusinessRuleException("Parent seller must be a Koprasero.");
+        }
         
         var seller = new Seller
         {
@@ -96,18 +149,23 @@ public class SellerService : ISellerService
             ContactNumber = request.ContactNumber,
             Type = sellerType,
             LogbookPageNumber = request.LogbookPageNumber,
+            AreaName = request.AreaName,
+            ParentSellerId = request.ParentSellerId,
             CreatedBy = userId
         };
 
         _db.Sellers.Add(seller);
         await _db.SaveChangesAsync();
 
-        return new SellerResponse(seller.Id, seller.FullName, seller.Address, seller.ContactNumber, seller.Type.ToString(), seller.LogbookPageNumber, seller.CreatedAt);
+        return new SellerResponse(seller.Id, seller.FullName, seller.Address, seller.ContactNumber,
+            seller.Type.ToString(), seller.LogbookPageNumber, seller.AreaName,
+            seller.ParentSellerId, parentSeller?.FullName,
+            seller.CreatedAt);
     }
 
     public async Task<SellerResponse> UpdateAsync(Guid id, UpdateSellerRequest request)
     {
-        var seller = await _db.Sellers.FindAsync(id)
+        var seller = await _db.Sellers.Include(s => s.ParentSeller).FirstOrDefaultAsync(s => s.Id == id)
             ?? throw new EntityNotFoundException("Seller", id);
 
         seller.FullName = request.FullName;
@@ -115,9 +173,19 @@ public class SellerService : ISellerService
         seller.ContactNumber = request.ContactNumber;
         seller.Type = Enum.TryParse<SellerType>(request.Type, true, out var type) ? type : seller.Type;
         seller.LogbookPageNumber = request.LogbookPageNumber;
+        seller.AreaName = request.AreaName;
+        seller.ParentSellerId = request.ParentSellerId;
 
         await _db.SaveChangesAsync();
-        return new SellerResponse(seller.Id, seller.FullName, seller.Address, seller.ContactNumber, seller.Type.ToString(), seller.LogbookPageNumber, seller.CreatedAt);
+
+        // Reload parent name
+        if (seller.ParentSellerId.HasValue && seller.ParentSeller == null)
+            await _db.Entry(seller).Reference(s => s.ParentSeller).LoadAsync();
+
+        return new SellerResponse(seller.Id, seller.FullName, seller.Address, seller.ContactNumber,
+            seller.Type.ToString(), seller.LogbookPageNumber, seller.AreaName,
+            seller.ParentSellerId, seller.ParentSeller?.FullName,
+            seller.CreatedAt);
     }
 
     public async Task DeleteAsync(Guid id)
@@ -132,6 +200,7 @@ public class SellerService : ISellerService
     {
         var normalizedName = fullName.Trim().ToLower();
         var query = _db.Sellers
+            .Include(s => s.ParentSeller)
             .Where(s => s.FullName.ToLower().Contains(normalizedName) || normalizedName.Contains(s.FullName.ToLower()));
 
         if (excludeId.HasValue)
@@ -139,9 +208,32 @@ public class SellerService : ISellerService
 
         var matches = await query
             .Take(5)
-            .Select(s => new SellerResponse(s.Id, s.FullName, s.Address, s.ContactNumber, s.Type.ToString(), s.LogbookPageNumber, s.CreatedAt))
+            .Select(s => new SellerResponse(s.Id, s.FullName, s.Address, s.ContactNumber,
+                s.Type.ToString(), s.LogbookPageNumber, s.AreaName,
+                s.ParentSellerId, s.ParentSeller != null ? s.ParentSeller.FullName : null,
+                s.CreatedAt))
             .ToListAsync();
 
         return matches;
+    }
+
+    public async Task<SellerResponse> TransferMemberAsync(TransferMemberRequest request)
+    {
+        var member = await _db.Sellers.Include(s => s.ParentSeller).FirstOrDefaultAsync(s => s.Id == request.MemberSellerId)
+            ?? throw new EntityNotFoundException("Member Seller", request.MemberSellerId);
+
+        var newParent = await _db.Sellers.FindAsync(request.NewParentSellerId)
+            ?? throw new EntityNotFoundException("New Parent Seller (Koprasero)", request.NewParentSellerId);
+
+        if (newParent.Type != SellerType.Koprasero)
+            throw new BusinessRuleException("New parent seller must be a Koprasero.");
+
+        member.ParentSellerId = request.NewParentSellerId;
+        await _db.SaveChangesAsync();
+
+        return new SellerResponse(member.Id, member.FullName, member.Address, member.ContactNumber,
+            member.Type.ToString(), member.LogbookPageNumber, member.AreaName,
+            member.ParentSellerId, newParent.FullName,
+            member.CreatedAt);
     }
 }

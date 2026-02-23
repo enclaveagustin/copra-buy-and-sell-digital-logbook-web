@@ -12,8 +12,9 @@ import {
   UserAddOutlined,
   FileTextOutlined,
   EditOutlined,
+  CloudDownloadOutlined,
 } from '@ant-design/icons';
-import { sellersApi, transactionsApi, creditsApi, priceHistoryApi } from '../../services/endpoints';
+import { sellersApi, transactionsApi, creditsApi, priceHistoryApi, backupApi } from '../../services/endpoints';
 import { useAuth } from '../../context/AuthContext';
 import type { PriceHistory, Credit, Transaction } from '../../types';
 import type { ColumnsType } from 'antd/es/table';
@@ -112,14 +113,14 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: 80 }}>
+      <div className="spinner-center">
         <Spin size="large" />
       </div>
     );
   }
 
   const recentCols: ColumnsType<Transaction> = [
-    { title: 'Date', dataIndex: 'date', render: (v: string) => dayjs(v).format('MMM D') },
+    { title: 'Date', dataIndex: 'date', render: (v: string) => dayjs(v).format('MM/DD/YY') },
     { title: 'Seller', dataIndex: 'sellerName', ellipsis: true },
     { title: 'Weight', dataIndex: 'weightKg', render: (v: number) => `${v.toFixed(1)} kg`, align: 'right' },
     { title: 'Total', dataIndex: 'totalAmount', render: (v: number) => `₱${v.toFixed(2)}`, align: 'right' },
@@ -133,10 +134,10 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+      <div className="page-header-lg">
         <div>
-          <Title level={3} style={{ margin: 0 }}>Welcome back, {fullName || 'User'}!</Title>
-          <Text type="secondary">{dayjs().format('dddd, MMMM D, YYYY')}</Text>
+          <Title level={3} className="page-title">Welcome back, {fullName || 'User'}!</Title>
+          <Text type="secondary">{dayjs().format('dddd, MM/DD/YY')}</Text>
         </div>
         <Space>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/transactions')}>
@@ -148,6 +149,23 @@ export default function DashboardPage() {
           <Button icon={<FileTextOutlined />} onClick={() => navigate('/reports')}>
             Reports
           </Button>
+          {isAdmin && (
+            <Tooltip title="Download database backup">
+              <Button
+                icon={<CloudDownloadOutlined />}
+                onClick={async () => {
+                  try {
+                    await backupApi.download();
+                    message.success('Backup downloaded');
+                  } catch {
+                    message.error('Backup failed');
+                  }
+                }}
+              >
+                Backup
+              </Button>
+            </Tooltip>
+          )}
         </Space>
       </div>
 
@@ -156,13 +174,13 @@ export default function DashboardPage() {
         <Col xs={24} sm={12} xl={6}>
           <Card
             hoverable
-            style={{ borderRadius: 12, borderLeft: '4px solid #6366f1' }}
+            className="stat-card-indigo"
             styles={{ body: { padding: '20px 24px' } }}
           >
             <Statistic
-              title={<Text type="secondary" style={{ fontSize: 13 }}>Registered Sellers</Text>}
+              title={<Text type="secondary" className="text-sm">Registered Sellers</Text>}
               value={stats?.sellerCount ?? 0}
-              prefix={<TeamOutlined style={{ color: '#6366f1' }} />}
+              prefix={<TeamOutlined className="icon-indigo" />}
               valueStyle={{ color: '#1f2937', fontWeight: 700 }}
             />
           </Card>
@@ -170,13 +188,13 @@ export default function DashboardPage() {
         <Col xs={24} sm={12} xl={6}>
           <Card
             hoverable
-            style={{ borderRadius: 12, borderLeft: '4px solid #10b981' }}
+            className="stat-card-green"
             styles={{ body: { padding: '20px 24px' } }}
           >
             <Statistic
-              title={<Text type="secondary" style={{ fontSize: 13 }}>Total Transactions</Text>}
+              title={<Text type="secondary" className="text-sm">Total Transactions</Text>}
               value={stats?.transactionCount ?? 0}
-              prefix={<ShoppingCartOutlined style={{ color: '#10b981' }} />}
+              prefix={<ShoppingCartOutlined className="icon-green" />}
               valueStyle={{ color: '#1f2937', fontWeight: 700 }}
             />
           </Card>
@@ -184,20 +202,21 @@ export default function DashboardPage() {
         <Col xs={24} sm={12} xl={6}>
           <Card
             hoverable
-            style={{ borderRadius: 12, borderLeft: '4px solid #f59e0b', position: 'relative' }}
+            className="stat-card-amber"
+            style={{ position: 'relative' }}
             styles={{ body: { padding: '20px 24px' } }}
             onClick={isAdmin ? openPriceModal : undefined}
           >
             {isAdmin && (
               <Tooltip title="Click to update price">
-                <EditOutlined style={{ position: 'absolute', top: 12, right: 12, color: '#f59e0b', fontSize: 16 }} />
+                <EditOutlined className="price-edit-icon" />
               </Tooltip>
             )}
             <Statistic
-              title={<Text type="secondary" style={{ fontSize: 13 }}>Current Price / Kg</Text>}
+              title={<Text type="secondary" className="text-sm">Current Price / Kg</Text>}
               value={stats?.currentPrice ?? 0}
               precision={2}
-              prefix={<DollarOutlined style={{ color: '#f59e0b' }} />}
+              prefix={<DollarOutlined className="icon-amber" />}
               suffix="₱"
               valueStyle={{ color: '#1f2937', fontWeight: 700 }}
             />
@@ -206,11 +225,12 @@ export default function DashboardPage() {
         <Col xs={24} sm={12} xl={6}>
           <Card
             hoverable
-            style={{ borderRadius: 12, borderLeft: `4px solid ${(stats?.unpaidCredits ?? 0) > 0 ? '#ef4444' : '#10b981'}` }}
+            className={`card-rounded`}
+            style={{ borderLeft: `4px solid ${(stats?.unpaidCredits ?? 0) > 0 ? '#ef4444' : '#10b981'}` }}
             styles={{ body: { padding: '20px 24px' } }}
           >
             <Statistic
-              title={<Text type="secondary" style={{ fontSize: 13 }}>Unpaid Credits</Text>}
+              title={<Text type="secondary" className="text-sm">Unpaid Credits</Text>}
               value={stats?.unpaidCredits ?? 0}
               prefix={<WarningOutlined style={{ color: (stats?.unpaidCredits ?? 0) > 0 ? '#ef4444' : '#10b981' }} />}
               valueStyle={{ color: (stats?.unpaidCredits ?? 0) > 0 ? '#ef4444' : '#1f2937', fontWeight: 700 }}
@@ -220,11 +240,11 @@ export default function DashboardPage() {
       </Row>
 
       {/* Today's Summary + Outstanding */}
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+      <Row gutter={[16, 16]} className="section-gap-sm" style={{ marginTop: 16 }}>
         <Col xs={24} sm={12} xl={6}>
-          <Card style={{ borderRadius: 12, background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }} styles={{ body: { padding: '20px 24px' } }}>
+          <Card className="gradient-card-purple" styles={{ body: { padding: '20px 24px' } }}>
             <Statistic
-              title={<Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13 }}>Today's Weight</Text>}
+              title={<Text className="text-white-85 text-sm">Today's Weight</Text>}
               value={stats?.todayWeight ?? 0}
               precision={1}
               suffix="kg"
@@ -234,9 +254,9 @@ export default function DashboardPage() {
           </Card>
         </Col>
         <Col xs={24} sm={12} xl={6}>
-          <Card style={{ borderRadius: 12, background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' }} styles={{ body: { padding: '20px 24px' } }}>
+          <Card className="gradient-card-pink" styles={{ body: { padding: '20px 24px' } }}>
             <Statistic
-              title={<Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13 }}>Today's Revenue</Text>}
+              title={<Text className="text-white-85 text-sm">Today's Revenue</Text>}
               value={stats?.todayRevenue ?? 0}
               precision={2}
               prefix={<RiseOutlined />}
@@ -247,9 +267,9 @@ export default function DashboardPage() {
         </Col>
         {(stats?.totalOutstanding ?? 0) > 0 && (
           <Col xs={24} sm={12} xl={6}>
-            <Card style={{ borderRadius: 12, background: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)' }} styles={{ body: { padding: '20px 24px' } }}>
+            <Card className="gradient-card-sunset" styles={{ body: { padding: '20px 24px' } }}>
               <Statistic
-                title={<Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13 }}>Total Outstanding</Text>}
+                title={<Text className="text-white-85 text-sm">Total Outstanding</Text>}
                 value={stats?.totalOutstanding ?? 0}
                 precision={2}
                 prefix="₱"
@@ -266,7 +286,7 @@ export default function DashboardPage() {
           <Card
             title={<Space><ShoppingCartOutlined /> Recent Transactions</Space>}
             extra={<Button type="link" onClick={() => navigate('/transactions')}>View All</Button>}
-            style={{ borderRadius: 12 }}
+            className="card-rounded"
             styles={{ body: { padding: 0 } }}
           >
             <Table
@@ -281,9 +301,9 @@ export default function DashboardPage() {
         </Col>
         <Col xs={24} lg={10}>
           <Card
-            title={<Space><WarningOutlined style={{ color: '#ef4444' }} /> Unpaid Credits</Space>}
+            title={<Space><WarningOutlined className="icon-red" /> Unpaid Credits</Space>}
             extra={<Button type="link" onClick={() => navigate('/credits')}>View All</Button>}
-            style={{ borderRadius: 12 }}
+            className="card-rounded"
             styles={{ body: { padding: 0 } }}
           >
             <Table
@@ -330,7 +350,7 @@ export default function DashboardPage() {
           <Form.Item name="notes" label="Notes (optional)">
             <Input.TextArea rows={2} placeholder="Reason for price change" />
           </Form.Item>
-          <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+          <Form.Item className="form-footer">
             <Space>
               <Button onClick={() => setPriceModalOpen(false)}>Cancel</Button>
               <Button type="primary" htmlType="submit">

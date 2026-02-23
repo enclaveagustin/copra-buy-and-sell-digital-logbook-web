@@ -40,6 +40,10 @@ public class SellersController : BaseApiController
     public async Task<ActionResult<SellerResponse>> Update(Guid id, [FromBody] UpdateSellerRequest request)
         => Ok(await _sellerService.UpdateAsync(id, request));
 
+    [HttpPost("transfer-member")]
+    public async Task<ActionResult<SellerResponse>> TransferMember([FromBody] TransferMemberRequest request)
+        => Ok(await _sellerService.TransferMemberAsync(request));
+
     [HttpDelete("{id:guid}")]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Delete(Guid id)

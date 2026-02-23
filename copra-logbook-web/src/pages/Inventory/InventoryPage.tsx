@@ -59,14 +59,14 @@ export default function InventoryPage() {
   const allAmount = transactions.reduce((s, t) => s + t.totalAmount, 0);
 
   if (loading && !summary) {
-    return <div style={{ textAlign: 'center', padding: 80 }}><Spin size="large" /></div>;
+    return <div className="spinner-center"><Spin size="large" /></div>;
   }
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+      <div className="page-header-lg">
         <div>
-          <Title level={3} style={{ margin: 0 }}>Inventory Summary</Title>
+          <Title level={3} className="page-title">Inventory Summary</Title>
           <Text type="secondary">Overview of copra purchases and revenue</Text>
         </div>
         <Space>
@@ -79,34 +79,34 @@ export default function InventoryPage() {
       <Title level={5} style={{ marginBottom: 12 }}>📅 Daily — {selectedDate.format('MMMM D, YYYY')}</Title>
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={8}>
-          <Card style={{ borderRadius: 12, borderLeft: '4px solid #6366f1' }} styles={{ body: { padding: '20px 24px' } }}>
+          <Card className="stat-card-indigo" styles={{ body: { padding: '20px 24px' } }}>
             <Statistic
               title="Total Weight"
               value={summary?.totalWeightKg ?? 0}
               precision={2}
               suffix="kg"
-              prefix={<InboxOutlined style={{ color: '#6366f1' }} />}
+              prefix={<InboxOutlined className="icon-indigo" />}
               valueStyle={{ fontWeight: 700 }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card style={{ borderRadius: 12, borderLeft: '4px solid #10b981' }} styles={{ body: { padding: '20px 24px' } }}>
+          <Card className="stat-card-green" styles={{ body: { padding: '20px 24px' } }}>
             <Statistic
               title="Total Revenue"
               value={summary?.totalAmount ?? 0}
               precision={2}
-              prefix={<span><DollarOutlined style={{ color: '#10b981' }} /> ₱</span>}
+              prefix={<span><DollarOutlined className="icon-green" /> ₱</span>}
               valueStyle={{ fontWeight: 700 }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card style={{ borderRadius: 12, borderLeft: '4px solid #f59e0b' }} styles={{ body: { padding: '20px 24px' } }}>
+          <Card className="stat-card-amber" styles={{ body: { padding: '20px 24px' } }}>
             <Statistic
               title="Transactions"
               value={summary?.transactionCount ?? 0}
-              prefix={<ShoppingCartOutlined style={{ color: '#f59e0b' }} />}
+              prefix={<ShoppingCartOutlined className="icon-amber" />}
               valueStyle={{ fontWeight: 700 }}
             />
           </Card>
@@ -114,61 +114,61 @@ export default function InventoryPage() {
       </Row>
 
       {/* Weekly Summary */}
-      <Title level={5} style={{ marginTop: 24, marginBottom: 12 }}>📆 Weekly — {weekStart.format('MMM D')} to {weekEnd.format('MMM D, YYYY')}</Title>
+      <Title level={5} className="section-mt-lg">📆 Weekly — {weekStart.format('MMM D')} to {weekEnd.format('MMM D, YYYY')}</Title>
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={8}>
-          <Card style={{ borderRadius: 12 }} styles={{ body: { padding: '20px 24px' } }}>
+          <Card className="card-rounded" styles={{ body: { padding: '20px 24px' } }}>
             <Statistic title="Weight" value={weeklyWeight} precision={2} suffix="kg" valueStyle={{ fontWeight: 600 }} />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card style={{ borderRadius: 12 }} styles={{ body: { padding: '20px 24px' } }}>
+          <Card className="card-rounded" styles={{ body: { padding: '20px 24px' } }}>
             <Statistic title="Revenue" value={weeklyAmount} precision={2} prefix="₱" valueStyle={{ fontWeight: 600 }} />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card style={{ borderRadius: 12 }} styles={{ body: { padding: '20px 24px' } }}>
+          <Card className="card-rounded" styles={{ body: { padding: '20px 24px' } }}>
             <Statistic title="Transactions" value={weeklyTxns.length} valueStyle={{ fontWeight: 600 }} />
           </Card>
         </Col>
       </Row>
 
       {/* Monthly Summary */}
-      <Title level={5} style={{ marginTop: 24, marginBottom: 12 }}>🗓️ Monthly — {monthStart.format('MMMM YYYY')}</Title>
+      <Title level={5} className="section-mt-lg">🗓️ Monthly — {monthStart.format('MMMM YYYY')}</Title>
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={8}>
-          <Card style={{ borderRadius: 12 }} styles={{ body: { padding: '20px 24px' } }}>
+          <Card className="card-rounded" styles={{ body: { padding: '20px 24px' } }}>
             <Statistic title="Weight" value={monthlyWeight} precision={2} suffix="kg" valueStyle={{ fontWeight: 600 }} />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card style={{ borderRadius: 12 }} styles={{ body: { padding: '20px 24px' } }}>
+          <Card className="card-rounded" styles={{ body: { padding: '20px 24px' } }}>
             <Statistic title="Revenue" value={monthlyAmount} precision={2} prefix="₱" valueStyle={{ fontWeight: 600 }} />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card style={{ borderRadius: 12 }} styles={{ body: { padding: '20px 24px' } }}>
+          <Card className="card-rounded" styles={{ body: { padding: '20px 24px' } }}>
             <Statistic title="Transactions" value={monthlyTxns.length} valueStyle={{ fontWeight: 600 }} />
           </Card>
         </Col>
       </Row>
 
       {/* All-Time Summary */}
-      <Title level={5} style={{ marginTop: 24, marginBottom: 12 }}>📊 All-Time Totals</Title>
+      <Title level={5} className="section-mt-lg">📊 All-Time Totals</Title>
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={8}>
-          <Card style={{ borderRadius: 12, background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }} styles={{ body: { padding: '20px 24px' } }}>
-            <Statistic title={<Text style={{ color: 'rgba(255,255,255,0.85)' }}>Total Weight</Text>} value={allWeight} precision={2} suffix="kg" valueStyle={{ color: '#fff', fontWeight: 700 }} />
+          <Card className="gradient-card-purple" styles={{ body: { padding: '20px 24px' } }}>
+            <Statistic title={<Text className="text-white-85">Total Weight</Text>} value={allWeight} precision={2} suffix="kg" valueStyle={{ color: '#fff', fontWeight: 700 }} />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card style={{ borderRadius: 12, background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' }} styles={{ body: { padding: '20px 24px' } }}>
-            <Statistic title={<Text style={{ color: 'rgba(255,255,255,0.85)' }}>Total Revenue</Text>} value={allAmount} precision={2} prefix="₱" valueStyle={{ color: '#fff', fontWeight: 700 }} />
+          <Card className="gradient-card-pink" styles={{ body: { padding: '20px 24px' } }}>
+            <Statistic title={<Text className="text-white-85">Total Revenue</Text>} value={allAmount} precision={2} prefix="₱" valueStyle={{ color: '#fff', fontWeight: 700 }} />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card style={{ borderRadius: 12, background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)' }} styles={{ body: { padding: '20px 24px' } }}>
-            <Statistic title={<Text style={{ color: 'rgba(255,255,255,0.85)' }}>Total Transactions</Text>} value={transactions.length} valueStyle={{ color: '#fff', fontWeight: 700 }} />
+          <Card className="gradient-card-cyan" styles={{ body: { padding: '20px 24px' } }}>
+            <Statistic title={<Text className="text-white-85">Total Transactions</Text>} value={transactions.length} valueStyle={{ color: '#fff', fontWeight: 700 }} />
           </Card>
         </Col>
       </Row>

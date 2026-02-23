@@ -109,7 +109,7 @@ public class CreditService : ICreditService
             CreatedBy = userId
         };
 
-        credit.ComputeInterest();
+        credit.ComputeInterest(DateTime.UtcNow);
 
         _db.Credits.Add(credit);
 
@@ -119,11 +119,16 @@ public class CreditService : ICreditService
 
         await _db.SaveChangesAsync();
 
+        var interest10 = Math.Round(credit.AmountBorrowed * 0.10m, 2);
+        var interest20 = Math.Round(credit.AmountBorrowed * 0.20m, 2);
+        var months = Credit.GetMonthsElapsed(credit.DateIssued, DateTime.UtcNow);
+
         return new CreditResponse(
             credit.Id, credit.SellerId, credit.TransactionId, seller.FullName,
             credit.DateIssued, credit.AmountBorrowed, credit.InterestRate, credit.InterestAmount,
             credit.TotalWithInterest, credit.Status.ToString(), credit.Remarks, credit.IsFinancing,
-            0m, credit.TotalWithInterest, credit.CreatedAt);
+            0m, credit.TotalWithInterest, credit.CreatedAt,
+            interest10, interest20, months);
     }
 
     public async Task<CreditResponse> CreateFinancingAsync(CreateFinancingRequest request, Guid userId)
@@ -143,26 +148,58 @@ public class CreditService : ICreditService
             CreatedBy = userId
         };
 
-        credit.ComputeInterest();
+        credit.ComputeInterest(DateTime.UtcNow);
 
         _db.Credits.Add(credit);
         await _db.SaveChangesAsync();
+
+        var interest10 = Math.Round(credit.AmountBorrowed * 0.10m, 2);
+        var interest20 = Math.Round(credit.AmountBorrowed * 0.20m, 2);
+        var months = Credit.GetMonthsElapsed(credit.DateIssued, DateTime.UtcNow);
 
         return new CreditResponse(
             credit.Id, credit.SellerId, null, seller.FullName,
             credit.DateIssued, credit.AmountBorrowed, credit.InterestRate, credit.InterestAmount,
             credit.TotalWithInterest, credit.Status.ToString(), credit.Remarks, credit.IsFinancing,
-            0m, credit.TotalWithInterest, credit.CreatedAt);
+            0m, credit.TotalWithInterest, credit.CreatedAt,
+            interest10, interest20, months);
     }
 
+    /// <summary>
+    /// Maps a Credit entity to CreditResponse with dynamically computed interest
+    /// based on months elapsed since DateIssued.
+    /// </summary>
     private static CreditResponse MapToResponse(Credit c)
     {
+        var now = DateTime.UtcNow;
+        var monthsElapsed = Credit.GetMonthsElapsed(c.DateIssued, now);
+        var interest10 = Math.Round(c.AmountBorrowed * 0.10m, 2);
+        var interest20 = Math.Round(c.AmountBorrowed * 0.20m, 2);
+
+        // If credit is fully paid, use stored values (locked at time of final payment)
+        decimal interestRate, interestAmount, totalWithInterest;
+        if (c.Status == CreditStatus.Paid)
+        {
+            interestRate = c.InterestRate;
+            interestAmount = c.InterestAmount;
+            totalWithInterest = c.TotalWithInterest;
+        }
+        else
+        {
+            // Dynamic recomputation based on months elapsed
+            interestRate = monthsElapsed > 8 ? 0.20m : 0.10m;
+            interestAmount = monthsElapsed > 8 ? interest20 : interest10;
+            totalWithInterest = c.AmountBorrowed + interestAmount;
+        }
+
         var totalPaid = c.Payments.Sum(p => p.AmountPaid);
-        var balance = c.TotalWithInterest - totalPaid;
+        var balance = totalWithInterest - totalPaid;
+
         return new CreditResponse(
             c.Id, c.SellerId, c.TransactionId, c.Seller?.FullName ?? "Unknown",
-            c.DateIssued, c.AmountBorrowed, c.InterestRate, c.InterestAmount,
-            c.TotalWithInterest, c.Status.ToString(), c.Remarks, c.IsFinancing,
-            totalPaid, balance, c.CreatedAt);
+            c.DateIssued, c.AmountBorrowed, interestRate, interestAmount,
+            totalWithInterest, c.Status.ToString(), c.Remarks, c.IsFinancing,
+            totalPaid, Math.Max(balance, 0), c.CreatedAt,
+            interest10, interest20, monthsElapsed);
     }
 }

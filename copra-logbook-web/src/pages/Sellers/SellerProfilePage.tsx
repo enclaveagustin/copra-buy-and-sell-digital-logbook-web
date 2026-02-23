@@ -19,6 +19,8 @@ import {
   InputNumber,
   Input,
   DatePicker,
+  Select,
+  Tooltip,
 } from 'antd';
 import {
   ArrowLeftOutlined,
@@ -27,9 +29,11 @@ import {
   ShoppingCartOutlined,
   WalletOutlined,
   PlusOutlined,
+  TeamOutlined,
+  SwapOutlined,
 } from '@ant-design/icons';
 import { sellersApi, creditsApi, paymentsApi } from '../../services/endpoints';
-import type { SellerProfile, Transaction, Credit, Payment, SellerType, CreateFinancingRequest, CreatePaymentRequest } from '../../types';
+import type { SellerProfile, Transaction, Credit, Payment, SellerType, SellerMember, Seller, CreateFinancingRequest, CreatePaymentRequest, TransferMemberRequest } from '../../types';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 
@@ -38,7 +42,6 @@ const { Title, Text } = Typography;
 const TYPE_COLORS: Record<SellerType, string> = {
   Seller: 'blue',
   Koprasero: 'green',
-  Partidaryo: 'purple',
 };
 
 const STATUS_COLORS: Record<string, string> = {
@@ -58,6 +61,14 @@ export default function SellerProfilePage() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [financingForm] = Form.useForm();
   const [paymentForm] = Form.useForm();
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [transferTarget, setTransferTarget] = useState<SellerMember | null>(null);
+  const [allSellers, setAllSellers] = useState<Seller[]>([]);
+
+  // Fetch all sellers for the transfer dropdown
+  useEffect(() => {
+    sellersApi.getAll().then(setAllSellers).catch(() => {});
+  }, []);
 
   const fetchProfile = async () => {
     if (!id) return;
@@ -124,7 +135,7 @@ export default function SellerProfilePage() {
   };
 
   const transactionColumns: ColumnsType<Transaction> = [
-    { title: 'Date', dataIndex: 'date', render: (v: string) => dayjs(v).format('MMM D, YYYY'), sorter: (a, b) => dayjs(a.date).unix() - dayjs(b.date).unix() },
+    { title: 'Date', dataIndex: 'date', render: (v: string) => dayjs(v).format('MM/DD/YY'), sorter: (a, b) => dayjs(a.date).unix() - dayjs(b.date).unix() },
     { title: 'Weight (kg)', dataIndex: 'weightKg', render: (v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 2 }) },
     { title: 'Price/kg', dataIndex: 'pricePerKg', render: (v: number) => `₱${v.toFixed(2)}` },
     { title: 'Total', dataIndex: 'totalAmount', render: (v: number) => <Text strong>₱{v.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text> },
@@ -132,10 +143,22 @@ export default function SellerProfilePage() {
   ];
 
   const creditColumns: ColumnsType<Credit> = [
-    { title: 'Date', dataIndex: 'dateIssued', render: (v: string) => dayjs(v).format('MMM D, YYYY'), sorter: (a, b) => dayjs(a.dateIssued).unix() - dayjs(b.dateIssued).unix() },
+    { title: 'Date', dataIndex: 'dateIssued', render: (v: string) => dayjs(v).format('MM/DD/YY'), sorter: (a, b) => dayjs(a.dateIssued).unix() - dayjs(b.dateIssued).unix() },
     { title: 'Type', dataIndex: 'isFinancing', render: (v: boolean) => v ? <Tag color="purple">Financing</Tag> : <Tag color="blue">Transaction</Tag> },
     { title: 'Amount', dataIndex: 'amountBorrowed', render: (v: number) => `₱${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}` },
-    { title: 'Interest', dataIndex: 'interestAmount', render: (v: number) => `₱${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}` },
+    {
+      title: 'Interest',
+      key: 'interest',
+      render: (_, record) => {
+        const rate = record.monthsElapsed > 8 ? '20%' : '10%';
+        return (
+          <Tooltip title={`${record.monthsElapsed} mo → ${rate} | 10%: ₱${record.interest10Pct.toFixed(2)} | 20%: ₱${record.interest20Pct.toFixed(2)}`}>
+            <span>₱{record.interestAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} <Text type="secondary" style={{ fontSize: 11 }}>({rate})</Text></span>
+          </Tooltip>
+        );
+      },
+    },
+    { title: 'Months', dataIndex: 'monthsElapsed', width: 70, align: 'center', render: (v: number) => <Tag color={v > 8 ? 'red' : 'blue'}>{v}</Tag> },
     { title: 'Total Due', dataIndex: 'totalWithInterest', render: (v: number) => <Text strong>₱{v.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text> },
     { title: 'Paid', dataIndex: 'totalPaid', render: (v: number) => `₱${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}` },
     { title: 'Balance', dataIndex: 'balanceRemaining', render: (v: number) => <Text type={v > 0 ? 'danger' : 'success'}>₱{v.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text> },
@@ -151,14 +174,14 @@ export default function SellerProfilePage() {
   ];
 
   const paymentColumns: ColumnsType<Payment> = [
-    { title: 'Date', dataIndex: 'paymentDate', render: (v: string) => dayjs(v).format('MMM D, YYYY') },
+    { title: 'Date', dataIndex: 'paymentDate', render: (v: string) => dayjs(v).format('MM/DD/YY') },
     { title: 'Amount Paid', dataIndex: 'amountPaid', render: (v: number) => `₱${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}` },
     { title: 'Balance After', dataIndex: 'balanceRemaining', render: (v: number) => `₱${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}` },
   ];
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 400 }}>
+      <div className="spinner-flex-center">
         <Spin size="large" />
       </div>
     );
@@ -188,11 +211,7 @@ export default function SellerProfilePage() {
       <Card style={{ marginBottom: 20, borderRadius: 12 }}>
         <Row gutter={24} align="middle">
           <Col>
-            <div style={{
-              width: 80, height: 80, borderRadius: '50%',
-              background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
+            <div className="profile-avatar">
               <UserOutlined style={{ fontSize: 36, color: '#fff' }} />
             </div>
           </Col>
@@ -202,16 +221,21 @@ export default function SellerProfilePage() {
               <Tag color={TYPE_COLORS[profile.type]} style={{ marginLeft: 12 }}>{profile.type}</Tag>
             </Title>
             <Text type="secondary">
-              {profile.logbookPageNumber && `Page ${profile.logbookPageNumber} • `}
-              Customer since {dayjs(profile.createdAt).format('MMMM YYYY')}
+              {profile.logbookPageNumber && `Page ${profile.logbookPageNumber}`}
+              {profile.logbookPageNumber && profile.areaName && ` – ${profile.areaName} Area`}
+              {(profile.logbookPageNumber || profile.areaName) && ' • '}
+              Customer since {dayjs(profile.createdAt).format('MM/DD/YY')}
             </Text>
+            {profile.parentSellerName && (
+              <div><Text type="secondary" style={{ fontSize: 12 }}>Under koprasero: <Text strong>{profile.parentSellerName}</Text></Text></div>
+            )}
           </Col>
           <Col>
             <Button
               type="primary"
               icon={<PlusOutlined />}
               onClick={() => { financingForm.resetFields(); financingForm.setFieldsValue({ dateIssued: dayjs() }); setFinancingModalOpen(true); }}
-              style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', border: 'none' }}
+              className="gradient-btn-submit"
             >
               Add Financing
             </Button>
@@ -220,42 +244,42 @@ export default function SellerProfilePage() {
       </Card>
 
       {/* Stats */}
-      <Row gutter={16} style={{ marginBottom: 20 }}>
+      <Row gutter={16} className="section-gap">
         <Col xs={12} sm={6}>
-          <Card style={{ borderRadius: 12, borderLeft: '4px solid #10b981' }}>
+          <Card className="stat-card-green">
             <Statistic
               title="Total Sold"
               value={profile.totalWeightSold}
               suffix="kg"
-              prefix={<ShoppingCartOutlined style={{ color: '#10b981' }} />}
+              prefix={<ShoppingCartOutlined className="icon-green" />}
               precision={2}
             />
           </Card>
         </Col>
         <Col xs={12} sm={6}>
-          <Card style={{ borderRadius: 12, borderLeft: '4px solid #3b82f6' }}>
+          <Card className="stat-card-blue">
             <Statistic
               title="Total Earned"
               value={profile.totalAmountEarned}
-              prefix={<DollarOutlined style={{ color: '#3b82f6' }} />}
+              prefix={<DollarOutlined className="icon-blue-primary" />}
               precision={2}
               formatter={(v) => `₱${Number(v).toLocaleString()}`}
             />
           </Card>
         </Col>
         <Col xs={12} sm={6}>
-          <Card style={{ borderRadius: 12, borderLeft: '4px solid #f59e0b' }}>
+          <Card className="stat-card-amber">
             <Statistic
               title="Total Borrowed"
               value={profile.totalBorrowed}
-              prefix={<WalletOutlined style={{ color: '#f59e0b' }} />}
+              prefix={<WalletOutlined className="icon-amber" />}
               precision={2}
               formatter={(v) => `₱${Number(v).toLocaleString()}`}
             />
           </Card>
         </Col>
         <Col xs={12} sm={6}>
-          <Card style={{ borderRadius: 12, borderLeft: profile.outstandingBalance > 0 ? '4px solid #ef4444' : '4px solid #10b981' }}>
+          <Card className="card-rounded" style={{ borderLeft: profile.outstandingBalance > 0 ? '4px solid #ef4444' : '4px solid #10b981' }}>
             <Statistic
               title="Outstanding Balance"
               value={profile.outstandingBalance}
@@ -268,17 +292,21 @@ export default function SellerProfilePage() {
       </Row>
 
       {/* Details */}
-      <Card style={{ marginBottom: 20, borderRadius: 12 }}>
+      <Card className="card-rounded" style={{ marginBottom: 20 }}>
         <Descriptions title="Contact Information" column={{ xs: 1, sm: 2 }}>
           <Descriptions.Item label="Address">{profile.address || 'N/A'}</Descriptions.Item>
           <Descriptions.Item label="Contact">{profile.contactNumber || 'N/A'}</Descriptions.Item>
           <Descriptions.Item label="Logbook Page">{profile.logbookPageNumber || 'Not assigned'}</Descriptions.Item>
-          <Descriptions.Item label="Registered">{dayjs(profile.createdAt).format('MMMM D, YYYY')}</Descriptions.Item>
+          <Descriptions.Item label="Area">{profile.areaName || 'N/A'}</Descriptions.Item>
+          <Descriptions.Item label="Registered">{dayjs(profile.createdAt).format('MM/DD/YY')}</Descriptions.Item>
+          {profile.parentSellerName && (
+            <Descriptions.Item label="Koprasero">{profile.parentSellerName}</Descriptions.Item>
+          )}
         </Descriptions>
       </Card>
 
       {/* History Tabs */}
-      <Card style={{ borderRadius: 12 }}>
+      <Card className="card-rounded">
         <Tabs
           items={[
             {
@@ -307,6 +335,42 @@ export default function SellerProfilePage() {
                 />
               ),
             },
+            ...(profile.type === 'Koprasero' && profile.members ? [{
+              key: 'members',
+              label: <span><TeamOutlined /> Members ({profile.members.length})</span>,
+              children: (
+                <div>
+                  <Table<SellerMember>
+                    rowKey="id"
+                    dataSource={profile.members}
+                    pagination={{ pageSize: 10, showSizeChanger: true }}
+                    size="small"
+                    columns={[
+                      { title: 'Name', dataIndex: 'fullName', sorter: (a: SellerMember, b: SellerMember) => a.fullName.localeCompare(b.fullName) },
+                      { title: 'Page / Area', key: 'pageArea', render: (_: unknown, record: SellerMember) => record.logbookPageNumber ? `Page ${record.logbookPageNumber}${record.areaName ? ` – ${record.areaName}` : ''}` : 'N/A' },
+                      { title: 'Contact', dataIndex: 'contactNumber', render: (v: string) => v || 'N/A' },
+                      {
+                        title: 'Outstanding',
+                        dataIndex: 'outstandingBalance',
+                        render: (v: number) => <Text type={v > 0 ? 'danger' : 'success'}>₱{v.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text>,
+                        align: 'right' as const,
+                      },
+                      { title: 'Since', dataIndex: 'createdAt', render: (v: string) => dayjs(v).format('MM/DD/YY') },
+                      {
+                        title: 'Actions',
+                        key: 'actions',
+                        render: (_: unknown, record: SellerMember) => (
+                          <Space>
+                            <Button size="small" onClick={() => navigate(`/sellers/${record.id}`)}>View</Button>
+                            <Button size="small" icon={<SwapOutlined />} onClick={() => { setTransferTarget(record); setTransferModalOpen(true); }}>Transfer</Button>
+                          </Space>
+                        ),
+                      },
+                    ]}
+                  />
+                </div>
+              ),
+            }] : []),
           ]}
         />
       </Card>
@@ -330,12 +394,12 @@ export default function SellerProfilePage() {
             <Input.TextArea rows={2} placeholder="e.g. For pamasahe, farm needs, etc." />
           </Form.Item>
           <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
-            10% interest will be automatically applied.
+            Interest: 10% for months 1–8, then 20% beyond 8 months (of original amount).
           </Text>
-          <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+          <Form.Item className="form-footer">
             <Space>
               <Button onClick={() => setFinancingModalOpen(false)}>Cancel</Button>
-              <Button type="primary" htmlType="submit" style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', border: 'none' }}>
+              <Button type="primary" htmlType="submit" className="gradient-btn-submit">
                 Add Loan
               </Button>
             </Space>
@@ -363,6 +427,12 @@ export default function SellerProfilePage() {
               <Descriptions.Item label="Status">
                 <Tag color={STATUS_COLORS[selectedCredit.status]}>{selectedCredit.status}</Tag>
               </Descriptions.Item>
+              <Descriptions.Item label="Applied Rate">
+                <Tag color={selectedCredit.monthsElapsed > 8 ? 'red' : 'green'}>
+                  {selectedCredit.monthsElapsed > 8 ? '20%' : '10%'} ({selectedCredit.monthsElapsed} mo)
+                </Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label="Interest">₱{selectedCredit.interestAmount.toLocaleString()}</Descriptions.Item>
             </Descriptions>
 
             {payments.length > 0 && (
@@ -402,7 +472,7 @@ export default function SellerProfilePage() {
                   </Form.Item>
                 </Col>
               </Row>
-              <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+              <Form.Item className="form-footer">
                 <Space>
                   <Button onClick={() => setPaymentModalOpen(false)}>Cancel</Button>
                   <Button
@@ -410,7 +480,7 @@ export default function SellerProfilePage() {
                   >
                     Pay Full
                   </Button>
-                  <Button type="primary" htmlType="submit" style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', border: 'none' }}>
+                  <Button type="primary" htmlType="submit" className="gradient-btn-submit">
                     Record Payment
                   </Button>
                 </Space>
@@ -419,6 +489,79 @@ export default function SellerProfilePage() {
           </>
         )}
       </Modal>
+
+      {/* Transfer Member Modal */}
+      <Modal
+        title={`Transfer Member: ${transferTarget?.fullName}`}
+        open={transferModalOpen}
+        onCancel={() => setTransferModalOpen(false)}
+        footer={null}
+        destroyOnClose
+      >
+        {transferTarget && (
+          <TransferForm
+            member={transferTarget}
+            sellers={allSellers.filter(s => s.type === 'Koprasero' && s.id !== id)}
+            onTransfer={async (req: TransferMemberRequest) => {
+              try {
+                await sellersApi.transferMember(req);
+                message.success(`${transferTarget.fullName} transferred successfully`);
+                setTransferModalOpen(false);
+                fetchProfile();
+              } catch (err: unknown) {
+                const error = err as { response?: { data?: { detail?: string } } };
+                message.error(error.response?.data?.detail || 'Transfer failed');
+              }
+            }}
+            onCancel={() => setTransferModalOpen(false)}
+          />
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+function TransferForm({ member, sellers, onTransfer, onCancel }: {
+  member: SellerMember;
+  sellers: Seller[];
+  onTransfer: (req: TransferMemberRequest) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [newParentId, setNewParentId] = useState<string>('');
+  const [submitting, setSubmitting] = useState(false);
+
+  return (
+    <div>
+      <Text style={{ display: 'block', marginBottom: 16 }}>
+        Transfer <Text strong>{member.fullName}</Text> (outstanding: ₱{member.outstandingBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}) to a different koprasero:
+      </Text>
+      <Select
+        showSearch
+        placeholder="Select new koprasero"
+        optionFilterProp="label"
+        style={{ width: '100%', marginBottom: 16 }}
+        value={newParentId || undefined}
+        onChange={setNewParentId}
+        options={sellers.map(s => ({ value: s.id, label: s.fullName }))}
+      />
+      <div className="text-right">
+        <Space>
+          <Button onClick={onCancel}>Cancel</Button>
+          <Button
+            type="primary"
+            icon={<SwapOutlined />}
+            disabled={!newParentId}
+            loading={submitting}
+            onClick={async () => {
+              setSubmitting(true);
+              await onTransfer({ memberSellerId: member.id, newParentSellerId: newParentId });
+              setSubmitting(false);
+            }}
+          >
+            Transfer
+          </Button>
+        </Space>
+      </div>
     </div>
   );
 }
