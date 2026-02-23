@@ -198,14 +198,17 @@ try
     // ── Auto-open browser when running in Production (standalone .exe) ──
     app.Lifetime.ApplicationStarted.Register(() =>
     {
-        var url = app.Urls.FirstOrDefault() ?? "http://localhost:5000";
+        const string url = "http://localhost:5000";
         Log.Information("Opening browser at {Url}", url);
         try
         {
+            // Use cmd.exe start for maximum Windows compatibility
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
-                FileName = url,
-                UseShellExecute = true
+                FileName = "cmd.exe",
+                Arguments = $"/c start {url}",
+                UseShellExecute = false,
+                CreateNoWindow = true
             });
         }
         catch (Exception ex)
