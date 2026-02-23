@@ -32,6 +32,9 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime>("DateIssued")
+                        .HasColumnType("TEXT");
+
                     b.Property<decimal>("InterestAmount")
                         .HasColumnType("decimal(18,2)");
 
@@ -41,7 +44,15 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsFinancing")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("Remarks")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SellerId")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Status")
@@ -50,7 +61,7 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
                     b.Property<decimal>("TotalWithInterest")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<Guid>("TransactionId")
+                    b.Property<Guid?>("TransactionId")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -63,10 +74,17 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
 
                     b.HasIndex("CreatedBy");
 
+                    b.HasIndex("DateIssued");
+
+                    b.HasIndex("IsFinancing");
+
+                    b.HasIndex("SellerId");
+
                     b.HasIndex("Status");
 
                     b.HasIndex("TransactionId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[TransactionId] IS NOT NULL");
 
                     b.ToTable("Credits");
                 });
@@ -220,6 +238,15 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("LogbookPageNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Type")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("TEXT");
 
@@ -231,6 +258,8 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
                     b.HasIndex("CreatedBy");
 
                     b.HasIndex("FullName");
+
+                    b.HasIndex("Type");
 
                     b.ToTable("Sellers");
                 });
@@ -255,6 +284,9 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("TEXT");
 
                     b.Property<decimal>("PricePerKg")
                         .HasColumnType("decimal(18,2)");
@@ -351,13 +383,20 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("CopraLogbook.Domain.Entities.Seller", "Seller")
+                        .WithMany("Credits")
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("CopraLogbook.Domain.Entities.Transaction", "Transaction")
                         .WithOne("Credit")
                         .HasForeignKey("CopraLogbook.Domain.Entities.Credit", "TransactionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("CreatedByUser");
+
+                    b.Navigation("Seller");
 
                     b.Navigation("Transaction");
                 });
@@ -437,6 +476,8 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("CopraLogbook.Domain.Entities.Seller", b =>
                 {
+                    b.Navigation("Credits");
+
                     b.Navigation("Transactions");
                 });
 

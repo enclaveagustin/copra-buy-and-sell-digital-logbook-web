@@ -27,7 +27,19 @@ Log.Logger = new LoggerConfiguration()
 
 try
 {
-    var builder = WebApplication.CreateBuilder(args);
+    // When running as a published single-file exe, set content root to the exe's
+    // directory so appsettings.json and wwwroot are found regardless of CWD.
+    string? contentRoot = null;
+    if (Environment.ProcessPath is { } procPath
+        && Path.GetFileName(procPath).StartsWith("CopraLogbook", StringComparison.OrdinalIgnoreCase)
+        && !procPath.Contains("dotnet", StringComparison.OrdinalIgnoreCase))
+    {
+        contentRoot = Path.GetDirectoryName(procPath) ?? AppContext.BaseDirectory;
+    }
+
+    var builder = WebApplication.CreateBuilder(contentRoot is not null
+        ? new WebApplicationOptions { Args = args, ContentRootPath = contentRoot }
+        : new WebApplicationOptions { Args = args });
     builder.Host.UseSerilog();
 
     // ── Database ──
