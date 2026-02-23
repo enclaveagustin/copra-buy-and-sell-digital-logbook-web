@@ -182,6 +182,26 @@ try
     }
 
     Log.Information("Copra Logbook API starting on {Urls}", string.Join(", ", app.Urls));
+
+    // ── Auto-open browser when running in Production (standalone .exe) ──
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        var url = app.Urls.FirstOrDefault() ?? "http://localhost:5000";
+        Log.Information("Opening browser at {Url}", url);
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not open browser automatically. Please navigate to {Url}", url);
+        }
+    });
+
     await app.RunAsync();
 }
 catch (Exception ex)
