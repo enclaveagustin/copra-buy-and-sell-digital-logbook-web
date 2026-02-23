@@ -202,13 +202,11 @@ try
         Log.Information("Opening browser at {Url}", url);
         try
         {
-            // Use cmd.exe start for maximum Windows compatibility
+            // Use default system handler to open URL in browser
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
-                FileName = "cmd.exe",
-                Arguments = $"/c start {url}",
-                UseShellExecute = false,
-                CreateNoWindow = true
+                FileName = url,
+                UseShellExecute = true
             });
         }
         catch (Exception ex)

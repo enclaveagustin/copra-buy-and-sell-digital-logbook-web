@@ -145,12 +145,12 @@ export const usersApi = {
 export const backupApi = {
   download: async (): Promise<void> => {
     const res = await api.get('/backup/download', { responseType: 'blob' });
-    const blob = new Blob([res.data], { type: 'application/octet-stream' });
+    const blob = new Blob([res.data], { type: 'application/zip' });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     const timestamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
-    a.download = `copralogbook_backup_${timestamp}.db`;
+    a.download = `copralogbook_backup_${timestamp}.zip`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
