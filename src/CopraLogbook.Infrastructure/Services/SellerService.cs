@@ -32,6 +32,7 @@ public class SellerService : ISellerService
             .Select(s => new SellerResponse(s.Id, s.FullName, s.Address, s.ContactNumber,
                 s.Type.ToString(), s.LogbookPageNumber, s.AreaName,
                 s.ParentSellerId, s.ParentSeller != null ? s.ParentSeller.FullName : null,
+                s.SignaturePath,
                 s.CreatedAt))
             .ToListAsync();
 
@@ -45,6 +46,7 @@ public class SellerService : ISellerService
         return new SellerResponse(seller.Id, seller.FullName, seller.Address, seller.ContactNumber,
             seller.Type.ToString(), seller.LogbookPageNumber, seller.AreaName,
             seller.ParentSellerId, seller.ParentSeller?.FullName,
+            seller.SignaturePath,
             seller.CreatedAt);
     }
 
@@ -84,8 +86,22 @@ public class SellerService : ISellerService
                 }
                 else
                 {
-                    interestRate = monthsElapsed > 8 ? 0.20m : 0.10m;
-                    interestAmount = monthsElapsed > 8 ? interest20 : interest10;
+                    if (monthsElapsed <= 1)
+                    {
+                        // Grace period — no interest within 1 month
+                        interestRate = 0m;
+                        interestAmount = 0m;
+                    }
+                    else if (monthsElapsed > 8)
+                    {
+                        interestRate = 0.20m;
+                        interestAmount = interest20;
+                    }
+                    else
+                    {
+                        interestRate = 0.10m;
+                        interestAmount = interest10;
+                    }
                     totalWithInterest = c.AmountBorrowed + interestAmount;
                 }
 
@@ -122,7 +138,7 @@ public class SellerService : ISellerService
         return new SellerProfileResponse(
             seller.Id, seller.FullName, seller.Address, seller.ContactNumber,
             seller.Type.ToString(), seller.LogbookPageNumber, seller.AreaName,
-            seller.ParentSellerId, seller.ParentSeller?.FullName,
+            seller.ParentSellerId, seller.ParentSeller?.FullName, seller.SignaturePath,
             seller.CreatedAt,
             transactions, credits, members,
             totalWeightSold, totalAmountEarned, totalBorrowedAll, totalPaidAll, outstandingBalance);
@@ -140,6 +156,7 @@ public class SellerService : ISellerService
                 ?? throw new EntityNotFoundException("Parent Seller (Koprasero)", request.ParentSellerId.Value);
             if (parentSeller.Type != SellerType.Koprasero)
                 throw new BusinessRuleException("Parent seller must be a Koprasero.");
+            // Koprasero sub-hierarchy: only Koprasero types can be parents
         }
         
         var seller = new Seller
@@ -160,6 +177,7 @@ public class SellerService : ISellerService
         return new SellerResponse(seller.Id, seller.FullName, seller.Address, seller.ContactNumber,
             seller.Type.ToString(), seller.LogbookPageNumber, seller.AreaName,
             seller.ParentSellerId, parentSeller?.FullName,
+            seller.SignaturePath,
             seller.CreatedAt);
     }
 
@@ -174,6 +192,16 @@ public class SellerService : ISellerService
         seller.Type = Enum.TryParse<SellerType>(request.Type, true, out var type) ? type : seller.Type;
         seller.LogbookPageNumber = request.LogbookPageNumber;
         seller.AreaName = request.AreaName;
+        // Validate parent seller if provided
+        if (request.ParentSellerId.HasValue)
+        {
+            if (request.ParentSellerId.Value == id)
+                throw new BusinessRuleException("A seller cannot be assigned under itself.");
+            var parentSeller = await _db.Sellers.FindAsync(request.ParentSellerId.Value)
+                ?? throw new EntityNotFoundException("Parent Seller (Koprasero)", request.ParentSellerId.Value);
+            if (parentSeller.Type != SellerType.Koprasero)
+                throw new BusinessRuleException("Parent seller must be a Koprasero.");
+        }
         seller.ParentSellerId = request.ParentSellerId;
 
         await _db.SaveChangesAsync();
@@ -185,6 +213,7 @@ public class SellerService : ISellerService
         return new SellerResponse(seller.Id, seller.FullName, seller.Address, seller.ContactNumber,
             seller.Type.ToString(), seller.LogbookPageNumber, seller.AreaName,
             seller.ParentSellerId, seller.ParentSeller?.FullName,
+            seller.SignaturePath,
             seller.CreatedAt);
     }
 
@@ -211,6 +240,7 @@ public class SellerService : ISellerService
             .Select(s => new SellerResponse(s.Id, s.FullName, s.Address, s.ContactNumber,
                 s.Type.ToString(), s.LogbookPageNumber, s.AreaName,
                 s.ParentSellerId, s.ParentSeller != null ? s.ParentSeller.FullName : null,
+                s.SignaturePath,
                 s.CreatedAt))
             .ToListAsync();
 
@@ -234,6 +264,20 @@ public class SellerService : ISellerService
         return new SellerResponse(member.Id, member.FullName, member.Address, member.ContactNumber,
             member.Type.ToString(), member.LogbookPageNumber, member.AreaName,
             member.ParentSellerId, newParent.FullName,
+            member.SignaturePath,
             member.CreatedAt);
+    }
+
+    public async Task<SellerResponse> UploadSignatureAsync(Guid id, string filePath)
+    {
+        var seller = await _db.Sellers.Include(s => s.ParentSeller).FirstOrDefaultAsync(s => s.Id == id)
+            ?? throw new EntityNotFoundException("Seller", id);
+        seller.SignaturePath = filePath;
+        await _db.SaveChangesAsync();
+        return new SellerResponse(seller.Id, seller.FullName, seller.Address, seller.ContactNumber,
+            seller.Type.ToString(), seller.LogbookPageNumber, seller.AreaName,
+            seller.ParentSellerId, seller.ParentSeller?.FullName,
+            seller.SignaturePath,
+            seller.CreatedAt);
     }
 }

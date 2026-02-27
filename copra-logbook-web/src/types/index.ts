@@ -29,6 +29,7 @@ export interface Seller {
   areaName: string | null;
   parentSellerId: string | null;
   parentSellerName: string | null;
+  signaturePath: string | null;
   createdAt: string;
 }
 
@@ -190,6 +191,7 @@ export interface User {
   fullName: string;
   role: 'Admin' | 'Cashier';
   isLocked: boolean;
+  profilePicturePath: string | null;
   createdAt: string;
 }
 

@@ -10,4 +10,5 @@ public interface IUserService
     Task<UserResponse> UpdateAsync(Guid id, UpdateUserRequest request);
     Task DeleteAsync(Guid id);
     Task ToggleLockAsync(Guid id);
+    Task<UserResponse> UploadProfilePictureAsync(Guid id, string filePath);
 }

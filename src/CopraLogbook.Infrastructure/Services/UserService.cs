@@ -26,7 +26,7 @@ public class UserService : IUserService
             .OrderBy(u => u.FullName)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
-            .Select(u => new UserResponse(u.Id, u.Username, u.FullName, u.Role.ToString(), u.IsLocked, u.CreatedAt))
+            .Select(u => new UserResponse(u.Id, u.Username, u.FullName, u.Role.ToString(), u.IsLocked, u.CreatedAt, u.ProfilePicturePath))
             .ToListAsync();
 
         return new PagedResponse<UserResponse>(items, total, request.Page, request.PageSize);
@@ -36,7 +36,7 @@ public class UserService : IUserService
     {
         var user = await _db.Users.FindAsync(id)
             ?? throw new EntityNotFoundException("User", id);
-        return new UserResponse(user.Id, user.Username, user.FullName, user.Role.ToString(), user.IsLocked, user.CreatedAt);
+        return new UserResponse(user.Id, user.Username, user.FullName, user.Role.ToString(), user.IsLocked, user.CreatedAt, user.ProfilePicturePath);
     }
 
     public async Task<UserResponse> CreateAsync(CreateUserRequest request)
@@ -55,7 +55,7 @@ public class UserService : IUserService
         _db.Users.Add(user);
         await _db.SaveChangesAsync();
 
-        return new UserResponse(user.Id, user.Username, user.FullName, user.Role.ToString(), user.IsLocked, user.CreatedAt);
+        return new UserResponse(user.Id, user.Username, user.FullName, user.Role.ToString(), user.IsLocked, user.CreatedAt, user.ProfilePicturePath);
     }
 
     public async Task<UserResponse> UpdateAsync(Guid id, UpdateUserRequest request)
@@ -70,7 +70,7 @@ public class UserService : IUserService
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password, workFactor: 12);
 
         await _db.SaveChangesAsync();
-        return new UserResponse(user.Id, user.Username, user.FullName, user.Role.ToString(), user.IsLocked, user.CreatedAt);
+        return new UserResponse(user.Id, user.Username, user.FullName, user.Role.ToString(), user.IsLocked, user.CreatedAt, user.ProfilePicturePath);
     }
 
     public async Task DeleteAsync(Guid id)
@@ -89,5 +89,14 @@ public class UserService : IUserService
         user.LockoutEnd = user.IsLocked ? DateTime.UtcNow.AddYears(100) : null;
         user.FailedLoginAttempts = 0;
         await _db.SaveChangesAsync();
+    }
+
+    public async Task<UserResponse> UploadProfilePictureAsync(Guid id, string filePath)
+    {
+        var user = await _db.Users.FindAsync(id)
+            ?? throw new EntityNotFoundException("User", id);
+        user.ProfilePicturePath = filePath;
+        await _db.SaveChangesAsync();
+        return new UserResponse(user.Id, user.Username, user.FullName, user.Role.ToString(), user.IsLocked, user.CreatedAt, user.ProfilePicturePath);
     }
 }

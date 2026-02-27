@@ -45,4 +45,56 @@ public class UsersController : BaseApiController
         await _userService.ToggleLockAsync(id);
         return NoContent();
     }
+
+    [HttpPost("{id:guid}/profile-picture")]
+    public async Task<ActionResult<UserResponse>> UploadProfilePicture(Guid id, IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest(new { detail = "No file provided." });
+
+        var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!allowedExtensions.Contains(ext))
+            return BadRequest(new { detail = "Invalid file type. Allowed: jpg, jpeg, png, gif, webp." });
+
+        var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "profile-pictures");
+        Directory.CreateDirectory(uploadPath);
+
+        var fileName = $"{id}{ext}";
+        var filePath = Path.Combine(uploadPath, fileName);
+
+        // Delete existing profile pictures for this user
+        foreach (var existing in Directory.GetFiles(uploadPath, $"{id}.*"))
+            System.IO.File.Delete(existing);
+
+        await using var stream = new FileStream(filePath, FileMode.Create);
+        await file.CopyToAsync(stream);
+
+        var result = await _userService.UploadProfilePictureAsync(id, fileName);
+        return Ok(result);
+    }
+
+    [HttpGet("{id:guid}/profile-picture")]
+    [AllowAnonymous]
+    public IActionResult GetProfilePicture(Guid id)
+    {
+        var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "profile-pictures");
+        foreach (var ext in new[] { ".png", ".jpg", ".jpeg", ".gif", ".webp" })
+        {
+            var filePath = Path.Combine(uploadPath, $"{id}{ext}");
+            if (System.IO.File.Exists(filePath))
+            {
+                var contentType = ext switch
+                {
+                    ".png" => "image/png",
+                    ".jpg" or ".jpeg" => "image/jpeg",
+                    ".gif" => "image/gif",
+                    ".webp" => "image/webp",
+                    _ => "application/octet-stream"
+                };
+                return PhysicalFile(filePath, contentType);
+            }
+        }
+        return NotFound(new { message = "Profile picture not found." });
+    }
 }

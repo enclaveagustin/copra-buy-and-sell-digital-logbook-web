@@ -58,6 +58,16 @@ export const sellersApi = {
   update: (id: string, data: UpdateSellerRequest) => api.put<Seller>(`/sellers/${id}`, data),
   delete: (id: string) => api.delete(`/sellers/${id}`),
   transferMember: (data: TransferMemberRequest) => api.post<Seller>('/sellers/transfer-member', data),
+  uploadSignature: (id: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post(`/sellers/${id}/signature`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  uploadSignatureBase64: (id: string, base64: string) =>
+    api.post(`/sellers/${id}/signature/base64`, { base64Data: base64 }),
+  getSignatureUrl: (id: string) => `/api/sellers/${id}/signature`,
 };
 
 // ─── Transactions ───────────────────────────────────────
@@ -139,6 +149,14 @@ export const usersApi = {
   create: (data: CreateUserRequest) => api.post<User>('/users', data),
   toggleLock: (id: string) => api.patch(`/users/${id}/toggle-lock`),
   delete: (id: string) => api.delete(`/users/${id}`),
+  uploadProfilePicture: (id: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post(`/users/${id}/profile-picture`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  getProfilePictureUrl: (id: string) => `/api/users/${id}/profile-picture`,
 };
 
 // ─── Backup ─────────────────────────────────────────────

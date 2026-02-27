@@ -11,6 +11,7 @@ public class User : BaseEntity
     public bool IsLocked { get; set; } = false;
     public DateTime? LockoutEnd { get; set; }
     public int FailedLoginAttempts { get; set; } = 0;
+    public string? ProfilePicturePath { get; set; }
 
     // Navigation
     public ICollection<Seller> CreatedSellers { get; set; } = new List<Seller>();

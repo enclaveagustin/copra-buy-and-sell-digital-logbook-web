@@ -187,8 +187,22 @@ public class CreditService : ICreditService
         else
         {
             // Dynamic recomputation based on months elapsed
-            interestRate = monthsElapsed > 8 ? 0.20m : 0.10m;
-            interestAmount = monthsElapsed > 8 ? interest20 : interest10;
+            if (monthsElapsed <= 1)
+            {
+                // Grace period — no interest within 1 month
+                interestRate = 0m;
+                interestAmount = 0m;
+            }
+            else if (monthsElapsed > 8)
+            {
+                interestRate = 0.20m;
+                interestAmount = interest20;
+            }
+            else
+            {
+                interestRate = 0.10m;
+                interestAmount = interest10;
+            }
             totalWithInterest = c.AmountBorrowed + interestAmount;
         }
 

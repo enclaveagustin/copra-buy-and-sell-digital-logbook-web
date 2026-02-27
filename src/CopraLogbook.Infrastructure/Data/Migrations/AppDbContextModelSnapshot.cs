@@ -249,6 +249,9 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
                     b.Property<Guid?>("ParentSellerId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SignaturePath")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Type")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
@@ -361,6 +364,9 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProfilePicturePath")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Role")

@@ -12,8 +12,10 @@ import {
   Card,
   Tag,
   Popconfirm,
+  Upload,
+  Avatar,
 } from 'antd';
-import { PlusOutlined, LockOutlined, UnlockOutlined, DeleteOutlined } from '@ant-design/icons';
+import { PlusOutlined, LockOutlined, UnlockOutlined, DeleteOutlined, UserOutlined } from '@ant-design/icons';
 import { usersApi } from '../../services/endpoints';
 import type { User, CreateUserRequest } from '../../types';
 import type { ColumnsType } from 'antd/es/table';
@@ -76,8 +78,39 @@ export default function UsersPage() {
     }
   };
 
+  const handleProfilePictureUpload = async (id: string, file: File) => {
+    try {
+      await usersApi.uploadProfilePicture(id, file);
+      message.success('Profile picture updated');
+      fetchUsers();
+    } catch {
+      message.error('Failed to upload profile picture');
+    }
+  };
+
   const columns: ColumnsType<User> = [
-    { title: 'Username', dataIndex: 'username' },
+    {
+      title: 'Username',
+      dataIndex: 'username',
+      render: (val: string, record) => (
+        <Space>
+          <Upload
+            accept="image/*"
+            maxCount={1}
+            showUploadList={false}
+            beforeUpload={(file) => { handleProfilePictureUpload(record.id, file); return false; }}
+          >
+            <Avatar
+              size={32}
+              icon={!record.profilePicturePath ? <UserOutlined /> : undefined}
+              src={record.profilePicturePath ? usersApi.getProfilePictureUrl(record.id) : undefined}
+              style={{ cursor: 'pointer' }}
+            />
+          </Upload>
+          {val}
+        </Space>
+      ),
+    },
     { title: 'Full Name', dataIndex: 'fullName' },
     {
       title: 'Role',

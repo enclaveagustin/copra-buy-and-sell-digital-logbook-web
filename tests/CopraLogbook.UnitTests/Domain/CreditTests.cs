@@ -6,10 +6,25 @@ namespace CopraLogbook.UnitTests.Domain;
 public class CreditTests
 {
     [Fact]
+    public void ComputeInterest_GracePeriod_ShouldBeZero()
+    {
+        // Arrange — DateIssued is "now", so months elapsed = 0 → grace period, 0%
+        var credit = new Credit { AmountBorrowed = 1000m, DateIssued = DateTime.UtcNow };
+
+        // Act
+        credit.ComputeInterest(DateTime.UtcNow);
+
+        // Assert
+        Assert.Equal(0m, credit.InterestRate);
+        Assert.Equal(0m, credit.InterestAmount);
+        Assert.Equal(1000m, credit.TotalWithInterest);
+    }
+
+    [Fact]
     public void ComputeInterest_Within8Months_ShouldCalculate10Percent()
     {
-        // Arrange — DateIssued is "now", so months elapsed = 0 → 10%
-        var credit = new Credit { AmountBorrowed = 1000m, DateIssued = DateTime.UtcNow };
+        // Arrange — DateIssued is 2 months ago → 10%
+        var credit = new Credit { AmountBorrowed = 1000m, DateIssued = DateTime.UtcNow.AddMonths(-2) };
 
         // Act
         credit.ComputeInterest(DateTime.UtcNow);
@@ -58,7 +73,7 @@ public class CreditTests
     [Fact]
     public void ComputeInterest_ZeroAmount_ShouldReturnZero()
     {
-        var credit = new Credit { AmountBorrowed = 0m, DateIssued = DateTime.UtcNow };
+        var credit = new Credit { AmountBorrowed = 0m, DateIssued = DateTime.UtcNow.AddMonths(-2) };
 
         credit.ComputeInterest(DateTime.UtcNow);
 
@@ -69,7 +84,7 @@ public class CreditTests
     [Fact]
     public void ComputeInterest_ShouldRoundToTwoDecimals()
     {
-        var credit = new Credit { AmountBorrowed = 333.33m, DateIssued = DateTime.UtcNow };
+        var credit = new Credit { AmountBorrowed = 333.33m, DateIssued = DateTime.UtcNow.AddMonths(-2) };
 
         credit.ComputeInterest(DateTime.UtcNow);
 
@@ -80,7 +95,7 @@ public class CreditTests
     [Fact]
     public void ComputeInterest_LargeAmount_ShouldBeAccurate()
     {
-        var credit = new Credit { AmountBorrowed = 50000m, DateIssued = DateTime.UtcNow };
+        var credit = new Credit { AmountBorrowed = 50000m, DateIssued = DateTime.UtcNow.AddMonths(-2) };
 
         credit.ComputeInterest(DateTime.UtcNow);
 

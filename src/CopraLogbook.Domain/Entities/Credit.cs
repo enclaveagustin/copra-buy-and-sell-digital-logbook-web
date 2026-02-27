@@ -23,7 +23,8 @@ public class Credit : BaseEntity
 
     /// <summary>
     /// Computes interest based on months elapsed since DateIssued.
-    /// Months 1-8: 10% flat of AmountBorrowed.
+    /// Grace period: No interest within the first month.
+    /// Months 2-8: 10% flat of AmountBorrowed.
     /// Beyond 8 months: 20% flat of AmountBorrowed.
     /// </summary>
     public void ComputeInterest(DateTime? asOfDate = null)
@@ -31,7 +32,13 @@ public class Credit : BaseEntity
         var referenceDate = asOfDate ?? DateTime.UtcNow;
         var monthsElapsed = GetMonthsElapsed(DateIssued, referenceDate);
 
-        if (monthsElapsed > 8)
+        if (monthsElapsed <= 1)
+        {
+            // Grace period — no interest within 1 month
+            InterestRate = 0m;
+            InterestAmount = 0m;
+        }
+        else if (monthsElapsed > 8)
         {
             InterestRate = 0.20m;
             InterestAmount = Math.Round(AmountBorrowed * 0.20m, 2);

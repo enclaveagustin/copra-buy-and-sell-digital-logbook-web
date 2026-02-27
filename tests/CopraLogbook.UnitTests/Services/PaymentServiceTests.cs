@@ -42,7 +42,7 @@ public class PaymentServiceTests : IDisposable
             TransactionId = transaction.Id,
             SellerId = seller.Id,
             AmountBorrowed = borrowed,
-            DateIssued = DateTime.UtcNow, // Recent → 10% interest
+            DateIssued = DateTime.UtcNow.AddMonths(-2), // 2 months ago → 10% interest
         };
         credit.ComputeInterest(DateTime.UtcNow);
         _db.Credits.Add(credit);

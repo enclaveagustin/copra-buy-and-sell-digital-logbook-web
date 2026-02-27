@@ -10,6 +10,7 @@ public class Seller : BaseEntity
     public SellerType Type { get; set; } = SellerType.Seller;
     public string? LogbookPageNumber { get; set; }
     public string? AreaName { get; set; }
+    public string? SignaturePath { get; set; }
 
     /// <summary>
     /// For Koprasero member hierarchy: points to the parent Koprasero seller.

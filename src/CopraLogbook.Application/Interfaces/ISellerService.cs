@@ -12,4 +12,5 @@ public interface ISellerService
     Task DeleteAsync(Guid id);
     Task<IReadOnlyList<SellerResponse>> CheckDuplicateNameAsync(string fullName, Guid? excludeId = null);
     Task<SellerResponse> TransferMemberAsync(TransferMemberRequest request);
+    Task<SellerResponse> UploadSignatureAsync(Guid id, string filePath);
 }

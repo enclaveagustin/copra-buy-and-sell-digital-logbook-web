@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Card,
@@ -21,6 +21,8 @@ import {
   DatePicker,
   Select,
   Tooltip,
+  Upload,
+  Image,
 } from 'antd';
 import {
   ArrowLeftOutlined,
@@ -31,11 +33,13 @@ import {
   PlusOutlined,
   TeamOutlined,
   SwapOutlined,
+  EditOutlined,
 } from '@ant-design/icons';
 import { sellersApi, creditsApi, paymentsApi } from '../../services/endpoints';
 import type { SellerProfile, Transaction, Credit, Payment, SellerType, SellerMember, Seller, CreateFinancingRequest, CreatePaymentRequest, TransferMemberRequest } from '../../types';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
+import SignatureCanvas from 'react-signature-canvas';
 
 const { Title, Text } = Typography;
 
@@ -64,6 +68,9 @@ export default function SellerProfilePage() {
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [transferTarget, setTransferTarget] = useState<SellerMember | null>(null);
   const [allSellers, setAllSellers] = useState<Seller[]>([]);
+  const [signatureModalOpen, setSignatureModalOpen] = useState(false);
+  const [signatureSaving, setSignatureSaving] = useState(false);
+  const sigCanvasRef = useRef<SignatureCanvas>(null);
 
   // Fetch all sellers for the transfer dropdown
   useEffect(() => {
@@ -134,6 +141,41 @@ export default function SellerProfilePage() {
     }
   };
 
+  const handleSignatureDrawSave = async () => {
+    if (!id || !sigCanvasRef.current || sigCanvasRef.current.isEmpty()) {
+      message.warning('Please draw a signature first');
+      return;
+    }
+    setSignatureSaving(true);
+    try {
+      const base64 = sigCanvasRef.current.toDataURL('image/png');
+      const base64Data = base64.split(',')[1];
+      await sellersApi.uploadSignatureBase64(id, base64Data);
+      message.success('E-Signature saved');
+      setSignatureModalOpen(false);
+      fetchProfile();
+    } catch {
+      message.error('Failed to save e-signature');
+    } finally {
+      setSignatureSaving(false);
+    }
+  };
+
+  const handleSignatureUpload = async (file: File) => {
+    if (!id) return;
+    setSignatureSaving(true);
+    try {
+      await sellersApi.uploadSignature(id, file);
+      message.success('E-Signature uploaded');
+      setSignatureModalOpen(false);
+      fetchProfile();
+    } catch {
+      message.error('Failed to upload e-signature');
+    } finally {
+      setSignatureSaving(false);
+    }
+  };
+
   const transactionColumns: ColumnsType<Transaction> = [
     { title: 'Date', dataIndex: 'date', render: (v: string) => dayjs(v).format('MM/DD/YY'), sorter: (a, b) => dayjs(a.date).unix() - dayjs(b.date).unix() },
     { title: 'Weight (kg)', dataIndex: 'weightKg', render: (v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 2 }) },
@@ -150,7 +192,7 @@ export default function SellerProfilePage() {
       title: 'Interest',
       key: 'interest',
       render: (_, record) => {
-        const rate = record.monthsElapsed > 8 ? '20%' : '10%';
+        const rate = record.monthsElapsed <= 1 ? '0%' : record.monthsElapsed > 8 ? '20%' : '10%';
         return (
           <Tooltip title={`${record.monthsElapsed} mo → ${rate} | 10%: ₱${record.interest10Pct.toFixed(2)} | 20%: ₱${record.interest20Pct.toFixed(2)}`}>
             <span>₱{record.interestAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} <Text type="secondary" style={{ fontSize: 11 }}>({rate})</Text></span>
@@ -158,7 +200,7 @@ export default function SellerProfilePage() {
         );
       },
     },
-    { title: 'Months', dataIndex: 'monthsElapsed', width: 70, align: 'center', render: (v: number) => <Tag color={v > 8 ? 'red' : 'blue'}>{v}</Tag> },
+    { title: 'Months', dataIndex: 'monthsElapsed', width: 70, align: 'center', render: (v: number) => <Tag color={v <= 1 ? 'green' : v > 8 ? 'red' : 'blue'}>{v}</Tag> },
     { title: 'Total Due', dataIndex: 'totalWithInterest', render: (v: number) => <Text strong>₱{v.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text> },
     { title: 'Paid', dataIndex: 'totalPaid', render: (v: number) => `₱${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}` },
     { title: 'Balance', dataIndex: 'balanceRemaining', render: (v: number) => <Text type={v > 0 ? 'danger' : 'success'}>₱{v.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text> },
@@ -231,14 +273,22 @@ export default function SellerProfilePage() {
             )}
           </Col>
           <Col>
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => { financingForm.resetFields(); financingForm.setFieldsValue({ dateIssued: dayjs() }); setFinancingModalOpen(true); }}
-              className="gradient-btn-submit"
-            >
-              Add Financing
-            </Button>
+            <Space direction="vertical" align="center">
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => { financingForm.resetFields(); financingForm.setFieldsValue({ dateIssued: dayjs() }); setFinancingModalOpen(true); }}
+                className="gradient-btn-submit"
+              >
+                Add Financing
+              </Button>
+              <Button
+                icon={<EditOutlined />}
+                onClick={() => setSignatureModalOpen(true)}
+              >
+                {profile.signaturePath ? 'Update E-Signature' : 'Add E-Signature'}
+              </Button>
+            </Space>
           </Col>
         </Row>
       </Card>
@@ -301,6 +351,16 @@ export default function SellerProfilePage() {
           <Descriptions.Item label="Registered">{dayjs(profile.createdAt).format('MM/DD/YY')}</Descriptions.Item>
           {profile.parentSellerName && (
             <Descriptions.Item label="Koprasero">{profile.parentSellerName}</Descriptions.Item>
+          )}
+          {profile.signaturePath && (
+            <Descriptions.Item label="E-Signature">
+              <Image
+                src={sellersApi.getSignatureUrl(profile.id)}
+                alt="E-Signature"
+                width={120}
+                style={{ border: '1px solid #d9d9d9', borderRadius: 4, padding: 4 }}
+              />
+            </Descriptions.Item>
           )}
         </Descriptions>
       </Card>
@@ -394,7 +454,7 @@ export default function SellerProfilePage() {
             <Input.TextArea rows={2} placeholder="e.g. For pamasahe, farm needs, etc." />
           </Form.Item>
           <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
-            Interest: 10% for months 1–8, then 20% beyond 8 months (of original amount).
+            Interest: No interest within 1 month. 10% for months 2–8, then 20% beyond 8 months (of original amount).
           </Text>
           <Form.Item className="form-footer">
             <Space>
@@ -428,8 +488,8 @@ export default function SellerProfilePage() {
                 <Tag color={STATUS_COLORS[selectedCredit.status]}>{selectedCredit.status}</Tag>
               </Descriptions.Item>
               <Descriptions.Item label="Applied Rate">
-                <Tag color={selectedCredit.monthsElapsed > 8 ? 'red' : 'green'}>
-                  {selectedCredit.monthsElapsed > 8 ? '20%' : '10%'} ({selectedCredit.monthsElapsed} mo)
+                <Tag color={selectedCredit.monthsElapsed <= 1 ? 'green' : selectedCredit.monthsElapsed > 8 ? 'red' : 'green'}>
+                  {selectedCredit.monthsElapsed <= 1 ? '0% (grace)' : selectedCredit.monthsElapsed > 8 ? '20%' : '10%'} ({selectedCredit.monthsElapsed} mo)
                 </Tag>
               </Descriptions.Item>
               <Descriptions.Item label="Interest">₱{selectedCredit.interestAmount.toLocaleString()}</Descriptions.Item>
@@ -488,6 +548,58 @@ export default function SellerProfilePage() {
             </Form>
           </>
         )}
+      </Modal>
+
+      {/* E-Signature Modal */}
+      <Modal
+        title="Seller E-Signature"
+        open={signatureModalOpen}
+        onCancel={() => setSignatureModalOpen(false)}
+        footer={null}
+        width={520}
+        destroyOnClose
+      >
+        <Tabs items={[
+          {
+            key: 'draw',
+            label: <span><EditOutlined /> Draw</span>,
+            children: (
+              <div>
+                <div style={{ border: '1px solid #d9d9d9', borderRadius: 8, marginBottom: 12, background: '#fff' }}>
+                  <SignatureCanvas
+                    ref={sigCanvasRef}
+                    penColor="black"
+                    canvasProps={{
+                      width: 450,
+                      height: 200,
+                      style: { borderRadius: 8 },
+                    }}
+                  />
+                </div>
+                <Space>
+                  <Button onClick={() => sigCanvasRef.current?.clear()}>Clear</Button>
+                  <Button type="primary" onClick={handleSignatureDrawSave} loading={signatureSaving}>
+                    Save E-Signature
+                  </Button>
+                </Space>
+              </div>
+            ),
+          },
+          {
+            key: 'upload',
+            label: <span>Upload</span>,
+            children: (
+              <Upload
+                accept="image/*"
+                maxCount={1}
+                beforeUpload={(file) => { handleSignatureUpload(file); return false; }}
+                showUploadList={false}
+              >
+                <Button loading={signatureSaving}>Upload Signature Image</Button>
+              </Upload>
+            ),
+          },
+        ]} />
       </Modal>
 
       {/* Transfer Member Modal */}

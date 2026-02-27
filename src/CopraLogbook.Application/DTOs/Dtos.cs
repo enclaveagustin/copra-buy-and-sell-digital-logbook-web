@@ -8,16 +8,16 @@ public record RefreshResponse(string AccessToken);
 // ──── User ────
 public record CreateUserRequest(string Username, string Password, string FullName, string Role);
 public record UpdateUserRequest(string FullName, string? Password, string Role);
-public record UserResponse(Guid Id, string Username, string FullName, string Role, bool IsLocked, DateTime CreatedAt);
+public record UserResponse(Guid Id, string Username, string FullName, string Role, bool IsLocked, DateTime CreatedAt, string? ProfilePicturePath);
 
 // ──── Seller ────
 public record CreateSellerRequest(string FullName, string? Address, string? ContactNumber, string Type = "Seller", string? LogbookPageNumber = null, string? AreaName = null, Guid? ParentSellerId = null);
 public record UpdateSellerRequest(string FullName, string? Address, string? ContactNumber, string Type, string? LogbookPageNumber, string? AreaName = null, Guid? ParentSellerId = null);
-public record SellerResponse(Guid Id, string FullName, string? Address, string? ContactNumber, string Type, string? LogbookPageNumber, string? AreaName, Guid? ParentSellerId, string? ParentSellerName, DateTime CreatedAt);
+public record SellerResponse(Guid Id, string FullName, string? Address, string? ContactNumber, string Type, string? LogbookPageNumber, string? AreaName, Guid? ParentSellerId, string? ParentSellerName, string? SignaturePath, DateTime CreatedAt);
 public record SellerMemberResponse(Guid Id, string FullName, string? Address, string? ContactNumber, string Type, string? LogbookPageNumber, string? AreaName, decimal OutstandingBalance, DateTime CreatedAt);
 public record SellerProfileResponse(
     Guid Id, string FullName, string? Address, string? ContactNumber, string Type, string? LogbookPageNumber, string? AreaName,
-    Guid? ParentSellerId, string? ParentSellerName,
+    Guid? ParentSellerId, string? ParentSellerName, string? SignaturePath,
     DateTime CreatedAt,
     IReadOnlyList<TransactionResponse> Transactions,
     IReadOnlyList<CreditResponse> Credits,

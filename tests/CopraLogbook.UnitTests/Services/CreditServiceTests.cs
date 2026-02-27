@@ -42,9 +42,24 @@ public class CreditServiceTests : IDisposable
     }
 
     // Helper to create CreateCreditRequest with the new signature
-    private static CreateCreditRequest MakeCreditRequest(Transaction tx, decimal amount, string? remarks = null)
+    private static CreateCreditRequest MakeCreditRequest(Transaction tx, decimal amount, string? remarks = null, DateTime? dateIssued = null)
     {
-        return new CreateCreditRequest(tx.SellerId, tx.Id, DateTime.UtcNow, amount, remarks, false);
+        return new CreateCreditRequest(tx.SellerId, tx.Id, dateIssued ?? DateTime.UtcNow, amount, remarks, false);
+    }
+
+    [Fact]
+    public async Task CreateAsync_GracePeriod_ShouldComputeZeroInterest()
+    {
+        var transaction = await SeedTransaction();
+        var result = await _service.CreateAsync(
+            MakeCreditRequest(transaction, 1000m, "Test"), Guid.NewGuid());
+
+        Assert.Equal(1000m, result.AmountBorrowed);
+        Assert.Equal(0m, result.InterestRate);
+        Assert.Equal(0m, result.InterestAmount);
+        Assert.Equal(1000m, result.TotalWithInterest);
+        Assert.Equal("Unpaid", result.Status);
+        Assert.Equal(1000m, result.BalanceRemaining);
     }
 
     [Fact]
@@ -52,7 +67,7 @@ public class CreditServiceTests : IDisposable
     {
         var transaction = await SeedTransaction();
         var result = await _service.CreateAsync(
-            MakeCreditRequest(transaction, 1000m, "Test"), Guid.NewGuid());
+            MakeCreditRequest(transaction, 1000m, "Test", DateTime.UtcNow.AddMonths(-2)), Guid.NewGuid());
 
         Assert.Equal(1000m, result.AmountBorrowed);
         Assert.Equal(0.10m, result.InterestRate);

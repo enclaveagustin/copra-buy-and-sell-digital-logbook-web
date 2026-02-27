@@ -43,7 +43,6 @@ export default function SellersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Seller | null>(null);
   const [duplicateWarning, setDuplicateWarning] = useState<Seller[]>([]);
-  const [selectedType, setSelectedType] = useState<SellerType>('Seller');
   const [form] = Form.useForm();
 
   const fetchSellers = useCallback(async () => {
@@ -76,7 +75,6 @@ export default function SellersPage() {
   const openCreate = () => {
     setEditing(null);
     setDuplicateWarning([]);
-    setSelectedType('Seller');
     form.resetFields();
     form.setFieldsValue({ type: 'Seller' });
     setModalOpen(true);
@@ -85,7 +83,6 @@ export default function SellersPage() {
   const openEdit = (seller: Seller) => {
     setEditing(seller);
     setDuplicateWarning([]);
-    setSelectedType(seller.type);
     form.setFieldsValue({
       ...seller,
       parentSellerId: seller.parentSellerId || undefined,
@@ -99,10 +96,6 @@ export default function SellersPage() {
 
   const handleSave = async (values: CreateSellerRequest) => {
     try {
-      // Clear parent seller if Koprasero type (koprasero can't be under another koprasero)
-      if (values.type === 'Koprasero') {
-        values.parentSellerId = undefined;
-      }
       if (editing) {
         await sellersApi.update(editing.id, values as UpdateSellerRequest);
         message.success('Seller updated');
@@ -305,14 +298,14 @@ export default function SellersPage() {
             </Col>
             <Col span={12}>
               <Form.Item name="type" label="Type" rules={[{ required: true }]}>
-                <Select className="input-rounded" onChange={(val: SellerType) => setSelectedType(val)}>
+                <Select className="input-rounded">
                   <Select.Option value="Seller">Seller</Select.Option>
                   <Select.Option value="Koprasero">Koprasero</Select.Option>
                 </Select>
               </Form.Item>
             </Col>
           </Row>
-          {selectedType === 'Seller' && kopraseroList.length > 0 && (
+          {kopraseroList.length > 0 && (
             <Form.Item name="parentSellerId" label="Under Koprasero (optional)">
               <Select
                 allowClear
@@ -320,7 +313,9 @@ export default function SellersPage() {
                 optionFilterProp="label"
                 placeholder="Select koprasero..."
                 className="input-rounded"
-                options={kopraseroList.map(k => ({ value: k.id, label: k.fullName }))}
+                options={kopraseroList
+                  .filter(k => !editing || k.id !== editing.id)
+                  .map(k => ({ value: k.id, label: k.fullName }))}
               />
             </Form.Item>
           )}
