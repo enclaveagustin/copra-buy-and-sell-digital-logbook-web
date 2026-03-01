@@ -36,12 +36,13 @@ import {
   EditOutlined,
 } from '@ant-design/icons';
 import { sellersApi, creditsApi, paymentsApi } from '../../services/endpoints';
-import type { SellerProfile, Transaction, Credit, Payment, SellerType, SellerMember, Seller, CreateFinancingRequest, CreatePaymentRequest, TransferMemberRequest } from '../../types';
+import type { SellerProfile, Transaction, Credit, Payment, SellerType, SellerMember, Seller, CreateFinancingRequest, CreatePaymentRequest, TransferMemberRequest, UpdateCreditRequest } from '../../types';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import SignatureCanvas from 'react-signature-canvas';
 
 const { Title, Text } = Typography;
+const DATE_FORMAT = 'MM/DD/YY';
 
 const TYPE_COLORS: Record<SellerType, string> = {
   Seller: 'blue',
@@ -71,6 +72,8 @@ export default function SellerProfilePage() {
   const [signatureModalOpen, setSignatureModalOpen] = useState(false);
   const [signatureSaving, setSignatureSaving] = useState(false);
   const sigCanvasRef = useRef<SignatureCanvas>(null);
+  const [editCreditModalOpen, setEditCreditModalOpen] = useState(false);
+  const [editCreditForm] = Form.useForm();
 
   // Fetch all sellers for the transfer dropdown
   useEffect(() => {
@@ -176,6 +179,35 @@ export default function SellerProfilePage() {
     }
   };
 
+  const openEditCredit = (credit: Credit) => {
+    editCreditForm.setFieldsValue({
+      dateIssued: dayjs(credit.dateIssued),
+      amountBorrowed: credit.amountBorrowed,
+      remarks: credit.remarks,
+    });
+    setSelectedCredit(credit);
+    setEditCreditModalOpen(true);
+  };
+
+  const handleEditCredit = async (values: { dateIssued: dayjs.Dayjs; amountBorrowed: number; remarks?: string }) => {
+    if (!selectedCredit) return;
+    try {
+      const request: UpdateCreditRequest = {
+        dateIssued: values.dateIssued.format('YYYY-MM-DD'),
+        amountBorrowed: values.amountBorrowed,
+        remarks: values.remarks,
+      };
+      await creditsApi.update(selectedCredit.id, request);
+      message.success('Credit updated');
+      setEditCreditModalOpen(false);
+      editCreditForm.resetFields();
+      fetchProfile();
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { detail?: string } } };
+      message.error(error.response?.data?.detail || 'Failed to update credit');
+    }
+  };
+
   const transactionColumns: ColumnsType<Transaction> = [
     { title: 'Date', dataIndex: 'date', render: (v: string) => dayjs(v).format('MM/DD/YY'), sorter: (a, b) => dayjs(a.date).unix() - dayjs(b.date).unix() },
     { title: 'Weight (kg)', dataIndex: 'weightKg', render: (v: number) => v.toLocaleString(undefined, { minimumFractionDigits: 2 }) },
@@ -186,7 +218,7 @@ export default function SellerProfilePage() {
 
   const creditColumns: ColumnsType<Credit> = [
     { title: 'Date', dataIndex: 'dateIssued', render: (v: string) => dayjs(v).format('MM/DD/YY'), sorter: (a, b) => dayjs(a.dateIssued).unix() - dayjs(b.dateIssued).unix() },
-    { title: 'Type', dataIndex: 'isFinancing', render: (v: boolean) => v ? <Tag color="purple">Financing</Tag> : <Tag color="blue">Transaction</Tag> },
+    { title: 'Type', dataIndex: 'isFinancing', render: (v: boolean) => v ? <Tag color="purple">Financing</Tag> : <Tag color="blue">Purchase</Tag> },
     { title: 'Amount', dataIndex: 'amountBorrowed', render: (v: number) => `₱${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}` },
     {
       title: 'Interest',
@@ -210,7 +242,10 @@ export default function SellerProfilePage() {
       title: 'Action',
       key: 'action',
       render: (_, record) => record.status !== 'Paid' && (
-        <Button size="small" onClick={() => openPaymentModal(record)}>Pay</Button>
+        <Space>
+          <Button size="small" onClick={() => openPaymentModal(record)}>Pay</Button>
+          <Button size="small" icon={<EditOutlined />} onClick={() => openEditCredit(record)}>Edit</Button>
+        </Space>
       ),
     },
   ];
@@ -371,7 +406,7 @@ export default function SellerProfilePage() {
           items={[
             {
               key: 'transactions',
-              label: `Transactions (${profile.transactions.length})`,
+              label: `Purchases (${profile.transactions.length})`,
               children: (
                 <Table
                   rowKey="id"
@@ -445,7 +480,7 @@ export default function SellerProfilePage() {
       >
         <Form form={financingForm} layout="vertical" onFinish={handleAddFinancing}>
           <Form.Item name="dateIssued" label="Date" rules={[{ required: true }]}>
-            <DatePicker style={{ width: '100%' }} />
+            <DatePicker style={{ width: '100%' }} format={DATE_FORMAT} />
           </Form.Item>
           <Form.Item name="amountBorrowed" label="Amount (₱)" rules={[{ required: true, type: 'number', min: 1 }]}>
             <InputNumber style={{ width: '100%' }} min={1} placeholder="Enter amount" />
@@ -514,7 +549,7 @@ export default function SellerProfilePage() {
               <Row gutter={16}>
                 <Col span={12}>
                   <Form.Item name="paymentDate" label="Payment Date" rules={[{ required: true }]}>
-                    <DatePicker style={{ width: '100%' }} />
+                    <DatePicker style={{ width: '100%' }} format={DATE_FORMAT} />
                   </Form.Item>
                 </Col>
                 <Col span={12}>
@@ -628,6 +663,33 @@ export default function SellerProfilePage() {
             onCancel={() => setTransferModalOpen(false)}
           />
         )}
+      </Modal>
+
+      {/* Edit Credit Modal */}
+      <Modal
+        title="Edit Credit"
+        open={editCreditModalOpen}
+        onCancel={() => setEditCreditModalOpen(false)}
+        footer={null}
+        destroyOnClose
+      >
+        <Form form={editCreditForm} layout="vertical" onFinish={handleEditCredit}>
+          <Form.Item name="dateIssued" label="Date Issued" rules={[{ required: true }]}>
+            <DatePicker style={{ width: '100%' }} format={DATE_FORMAT} />
+          </Form.Item>
+          <Form.Item name="amountBorrowed" label="Amount Borrowed (₱)" rules={[{ required: true, type: 'number', min: 1 }]}>
+            <InputNumber style={{ width: '100%' }} min={1} placeholder="Enter amount" />
+          </Form.Item>
+          <Form.Item name="remarks" label="Remarks">
+            <Input.TextArea rows={2} />
+          </Form.Item>
+          <Form.Item className="form-footer">
+            <Space>
+              <Button onClick={() => setEditCreditModalOpen(false)}>Cancel</Button>
+              <Button type="primary" htmlType="submit" className="gradient-btn-submit">Save Changes</Button>
+            </Space>
+          </Form.Item>
+        </Form>
       </Modal>
     </div>
   );

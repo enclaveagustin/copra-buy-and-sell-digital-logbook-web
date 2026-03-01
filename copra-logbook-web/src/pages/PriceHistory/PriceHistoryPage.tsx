@@ -16,6 +16,8 @@ import {
   Statistic,
 } from 'antd';
 import { PlusOutlined, DollarOutlined, RiseOutlined, FallOutlined } from '@ant-design/icons';
+
+const DATE_FORMAT = 'MM/DD/YY';
 import { priceHistoryApi } from '../../services/endpoints';
 import { useAuth } from '../../context/AuthContext';
 import type { PriceHistory, SetPriceRequest } from '../../types';
@@ -73,8 +75,6 @@ export default function PriceHistoryPage() {
   const sorted = [...prices].sort((a, b) => dayjs(b.effectiveDate).unix() - dayjs(a.effectiveDate).unix());
   const prevPrice = sorted.length > 1 ? sorted[1].pricePerKg : null;
   const priceChange = currentPrice && prevPrice ? currentPrice - prevPrice : null;
-  const highest = prices.length > 0 ? Math.max(...prices.map((p) => p.pricePerKg)) : 0;
-  const lowest = prices.length > 0 ? Math.min(...prices.map((p) => p.pricePerKg)) : 0;
 
   const columns: ColumnsType<PriceHistory> = [
     {
@@ -114,7 +114,7 @@ export default function PriceHistoryPage() {
       </div>
 
       <Row gutter={16} className="section-gap">
-        <Col xs={8}>
+        <Col xs={24} sm={12} md={8}>
           <Card className="stat-card-indigo" styles={{ body: { padding: '16px 20px' } }}>
             <Statistic
               title="Current Price"
@@ -133,16 +133,6 @@ export default function PriceHistoryPage() {
                 )}
               </div>
             )}
-          </Card>
-        </Col>
-        <Col xs={8}>
-          <Card className="stat-card-green" styles={{ body: { padding: '16px 20px' } }}>
-            <Statistic title="Highest Price" value={highest} precision={2} prefix="₱" valueStyle={{ color: '#10b981' }} />
-          </Card>
-        </Col>
-        <Col xs={8}>
-          <Card className="stat-card-amber" styles={{ body: { padding: '16px 20px' } }}>
-            <Statistic title="Lowest Price" value={lowest} precision={2} prefix="₱" valueStyle={{ color: '#f59e0b' }} />
           </Card>
         </Col>
       </Row>
@@ -175,7 +165,7 @@ export default function PriceHistoryPage() {
             rules={[{ required: true, message: 'Select a date' }]}
             initialValue={dayjs()}
           >
-            <DatePicker style={{ width: '100%', borderRadius: 8 }} />
+            <DatePicker style={{ width: '100%', borderRadius: 8 }} format={DATE_FORMAT} />
           </Form.Item>
           <Form.Item
             name="pricePerKg"

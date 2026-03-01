@@ -9,4 +9,5 @@ public interface ICreditService
     Task<CreditResponse> GetByIdAsync(Guid id);
     Task<CreditResponse> CreateAsync(CreateCreditRequest request, Guid userId);
     Task<CreditResponse> CreateFinancingAsync(CreateFinancingRequest request, Guid userId);
+    Task<CreditResponse> UpdateAsync(Guid id, UpdateCreditRequest request);
 }

@@ -18,10 +18,11 @@ import {
   Statistic,
   Tooltip,
   Input,
+  Divider,
 } from 'antd';
-import { PlusOutlined, EyeOutlined, ShoppingCartOutlined, DollarOutlined, DownloadOutlined, FilterOutlined, PrinterOutlined } from '@ant-design/icons';
+import { PlusOutlined, EyeOutlined, ShoppingCartOutlined, DollarOutlined, DownloadOutlined, FilterOutlined, PrinterOutlined, EditOutlined } from '@ant-design/icons';
 import { transactionsApi, sellersApi, priceHistoryApi } from '../../services/endpoints';
-import type { Transaction, Seller, CreateTransactionRequest } from '../../types';
+import type { Transaction, Seller, CreateTransactionRequest, UpdateTransactionRequest, CreateSellerRequest } from '../../types';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import isBetween from 'dayjs/plugin/isBetween';
@@ -33,18 +34,31 @@ dayjs.extend(isBetween);
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
 
+const DATE_FORMAT = 'MM/DD/YY';
+
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [sellers, setSellers] = useState<Seller[]>([]);
   const [currentPrice, setCurrentPrice] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editingTxn, setEditingTxn] = useState<Transaction | null>(null);
   const [signatureModalOpen, setSignatureModalOpen] = useState(false);
   const [selectedTxnId, setSelectedTxnId] = useState<string | null>(null);
   const [hasCredit, setHasCredit] = useState(false);
   const [dateRange, setDateRange] = useState<[dayjs.Dayjs, dayjs.Dayjs] | null>(null);
   const [sellerFilter, setSellerFilter] = useState<string | undefined>(undefined);
+  const [newSellerName, setNewSellerName] = useState('');
   const [form] = Form.useForm();
+  const [editForm] = Form.useForm();
+
+  const fetchSellers = useCallback(async () => {
+    try {
+      const data = await sellersApi.getAll();
+      setSellers(data);
+    } catch { /* ignore */ }
+  }, []);
 
   const fetchTransactions = useCallback(async () => {
     setLoading(true);
@@ -52,7 +66,7 @@ export default function TransactionsPage() {
       const data = await transactionsApi.getAll();
       setTransactions(data);
     } catch {
-      message.error('Failed to load transactions');
+      message.error('Failed to load purchases');
     } finally {
       setLoading(false);
     }
@@ -60,14 +74,29 @@ export default function TransactionsPage() {
 
   useEffect(() => {
     fetchTransactions();
-    sellersApi.getAll().then((data) => setSellers(data)).catch(() => {});
+    fetchSellers();
     priceHistoryApi.getCurrent().then((r) => setCurrentPrice(r.data.pricePerKg)).catch(() => {});
-  }, [fetchTransactions]);
+  }, [fetchTransactions, fetchSellers]);
 
   const openCreate = () => {
     form.resetFields();
     setHasCredit(false);
+    setNewSellerName('');
     setModalOpen(true);
+  };
+
+  const handleAddNewSeller = async () => {
+    if (!newSellerName.trim()) return;
+    try {
+      const req: CreateSellerRequest = { fullName: newSellerName.trim() };
+      const { data } = await sellersApi.create(req);
+      message.success(`Seller "${data.fullName}" created`);
+      await fetchSellers();
+      form.setFieldsValue({ sellerId: data.id });
+      setNewSellerName('');
+    } catch {
+      message.error('Failed to create seller');
+    }
   };
 
   const handleCreate = async (values: {
@@ -88,14 +117,40 @@ export default function TransactionsPage() {
     };
     try {
       const { data } = await transactionsApi.create(req);
-      message.success(`Transaction created: ₱${data.totalAmount.toFixed(2)}`);
+      message.success(`Purchase created: ₱${data.totalAmount.toFixed(2)}`);
       setModalOpen(false);
       setSelectedTxnId(data.id);
       setSignatureModalOpen(true);
       fetchTransactions();
     } catch (err: unknown) {
       const error = err as { response?: { data?: { detail?: string } } };
-      message.error(error.response?.data?.detail || 'Failed to create transaction');
+      message.error(error.response?.data?.detail || 'Failed to create purchase');
+    }
+  };
+
+  const openEdit = (txn: Transaction) => {
+    setEditingTxn(txn);
+    editForm.setFieldsValue({
+      date: dayjs(txn.date),
+      notes: txn.notes,
+    });
+    setEditModalOpen(true);
+  };
+
+  const handleEdit = async (values: { date: dayjs.Dayjs; notes?: string }) => {
+    if (!editingTxn) return;
+    const req: UpdateTransactionRequest = {
+      date: values.date.format('YYYY-MM-DD'),
+      notes: values.notes,
+    };
+    try {
+      await transactionsApi.update(editingTxn.id, req);
+      message.success('Purchase updated');
+      setEditModalOpen(false);
+      fetchTransactions();
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { detail?: string } } };
+      message.error(error.response?.data?.detail || 'Failed to update purchase');
     }
   };
 
@@ -119,7 +174,7 @@ export default function TransactionsPage() {
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Transaction Receipt</title>
+        <title>Purchase Receipt</title>
         <style>
           body { font-family: 'Courier New', monospace; padding: 20px; max-width: 300px; margin: 0 auto; }
           .header { text-align: center; border-bottom: 2px dashed #333; padding-bottom: 10px; margin-bottom: 10px; }
@@ -136,10 +191,10 @@ export default function TransactionsPage() {
       </head>
       <body>
         <div class="header">
-          <div class="title">COPRA TRANSACTION</div>
+          <div class="title">COPRA PURCHASE</div>
           <div class="subtitle">Official Receipt</div>
         </div>
-        <div class="row"><span class="label">Date:</span><span class="value">${dayjs(txn.date).format('MM/DD/YY')}</span></div>
+        <div class="row"><span class="label">Date:</span><span class="value">${dayjs(txn.date).format(DATE_FORMAT)}</span></div>
         <div class="row"><span class="label">Receipt #:</span><span class="value">${txn.id.slice(0, 8).toUpperCase()}</span></div>
         <div class="divider"></div>
         <div class="row"><span class="label">Seller:</span><span class="value">${txn.sellerName}</span></div>
@@ -177,7 +232,7 @@ export default function TransactionsPage() {
   const totalRevenue = filtered.reduce((s, t) => s + t.totalAmount, 0);
 
   const handleExportCsv = () => {
-    exportToCsv(`transactions_${dayjs().format('YYYY-MM-DD')}.csv`, filtered, [
+    exportToCsv(`purchases_${dayjs().format('YYYY-MM-DD')}.csv`, filtered, [
       { key: 'date', header: 'Date', format: (v) => dayjs(v as string).format('YYYY-MM-DD') },
       { key: 'sellerName', header: 'Seller' },
       { key: 'weightKg', header: 'Weight (kg)', format: (v) => (v as number).toFixed(2) },
@@ -186,14 +241,14 @@ export default function TransactionsPage() {
       { key: 'hasCredit', header: 'Has Credit', format: (v) => (v ? 'Yes' : 'No') },
       { key: 'notes', header: 'Notes', format: (v) => (v as string) || '' },
     ]);
-    message.success(`Exported ${filtered.length} transactions`);
+    message.success(`Exported ${filtered.length} purchases`);
   };
 
   const columns: ColumnsType<Transaction> = [
     {
       title: 'Date',
       dataIndex: 'date',
-      render: (val: string) => dayjs(val).format('MM/DD/YY'),
+      render: (val: string) => dayjs(val).format(DATE_FORMAT),
       sorter: (a, b) => dayjs(a.date).unix() - dayjs(b.date).unix(),
       defaultSortOrder: 'descend',
     },
@@ -239,9 +294,16 @@ export default function TransactionsPage() {
     {
       title: 'Actions',
       key: 'actions',
-      width: 140,
+      width: 180,
       render: (_, record) => (
         <Space size="small">
+          <Tooltip title="Edit">
+            <Button
+              type="text"
+              icon={<EditOutlined />}
+              onClick={() => openEdit(record)}
+            />
+          </Tooltip>
           <Tooltip title="Print Receipt">
             <Button
               type="text"
@@ -266,18 +328,18 @@ export default function TransactionsPage() {
     <div>
       <div className="page-header">
         <div>
-          <Title level={4} className="page-title">Transactions</Title>
-          <Text type="secondary">Track all copra buy transactions</Text>
+          <Title level={4} className="page-title">Purchases</Title>
+          <Text type="secondary">Track all copra purchases</Text>
         </div>
         <Space>
-          <Tooltip title="Export filtered transactions to CSV">
+          <Tooltip title="Export filtered purchases to CSV">
             <Button icon={<DownloadOutlined />} onClick={handleExportCsv} className="btn-rounded">
               Export CSV
             </Button>
           </Tooltip>
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}
             className="gradient-btn">
-            New Transaction
+            New Purchase
           </Button>
         </Space>
       </div>
@@ -291,6 +353,7 @@ export default function TransactionsPage() {
             onChange={(vals) => setDateRange(vals as [dayjs.Dayjs, dayjs.Dayjs] | null)}
             style={{ borderRadius: 8 }}
             allowClear
+            format={DATE_FORMAT}
             placeholder={['Start Date', 'End Date']}
           />
           <Select
@@ -309,7 +372,7 @@ export default function TransactionsPage() {
             </Button>
           )}
           <Text type="secondary" style={{ fontSize: 12 }}>
-            Showing {filtered.length} of {transactions.length} transactions
+            Showing {filtered.length} of {transactions.length} purchases
           </Text>
         </Space>
       </Card>
@@ -317,7 +380,7 @@ export default function TransactionsPage() {
       <Row gutter={16} className="section-gap">
         <Col xs={8}>
           <Card styles={{ body: { padding: '16px 20px' } }} className="stat-card-indigo">
-            <Statistic title="Filtered Transactions" value={filtered.length} prefix={<ShoppingCartOutlined className="icon-indigo" />} />
+            <Statistic title="Filtered Purchases" value={filtered.length} prefix={<ShoppingCartOutlined className="icon-indigo" />} />
           </Card>
         </Col>
         <Col xs={8}>
@@ -338,7 +401,7 @@ export default function TransactionsPage() {
           columns={columns}
           dataSource={filtered}
           loading={loading}
-          pagination={{ pageSize: 15, showSizeChanger: true, showTotal: (t) => `${t} transactions` }}
+          pagination={{ pageSize: 15, showSizeChanger: true, showTotal: (t) => `${t} purchases` }}
           summary={(data) => {
             const tw = data.reduce((s, r) => s + r.weightKg, 0);
             const ta = data.reduce((s, r) => s + r.totalAmount, 0);
@@ -361,9 +424,9 @@ export default function TransactionsPage() {
         />
       </Card>
 
-      {/* Create Transaction Modal */}
+      {/* Create Purchase Modal */}
       <Modal
-        title="New Transaction"
+        title="New Purchase"
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
         footer={null}
@@ -384,19 +447,37 @@ export default function TransactionsPage() {
           >
             <Select
               showSearch
-              placeholder="Select seller"
+              placeholder="Select or create seller"
               optionFilterProp="label"
               options={sellers.map((s) => ({ value: s.id, label: s.fullName }))}
               style={{ borderRadius: 8 }}
+              dropdownRender={(menu) => (
+                <>
+                  {menu}
+                  <Divider style={{ margin: '8px 0' }} />
+                  <Space style={{ padding: '0 8px 4px' }}>
+                    <Input
+                      placeholder="New seller name"
+                      value={newSellerName}
+                      onChange={(e) => setNewSellerName(e.target.value)}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      style={{ width: 200 }}
+                    />
+                    <Button type="text" icon={<PlusOutlined />} onClick={handleAddNewSeller}>
+                      Add
+                    </Button>
+                  </Space>
+                </>
+              )}
             />
           </Form.Item>
           <Form.Item
             name="date"
-            label="Transaction Date"
+            label="Purchase Date"
             rules={[{ required: true }]}
             initialValue={dayjs()}
           >
-            <DatePicker style={{ width: '100%', borderRadius: 8 }} />
+            <DatePicker style={{ width: '100%', borderRadius: 8 }} format={DATE_FORMAT} />
           </Form.Item>
           <Form.Item
             name="weightKg"
@@ -427,7 +508,7 @@ export default function TransactionsPage() {
           )}
 
           <Form.Item name="notes" label="Notes (optional)">
-            <Input.TextArea rows={2} placeholder="Any remarks or notes for this transaction" style={{ borderRadius: 8 }} />
+            <Input.TextArea rows={2} placeholder="Any remarks or notes for this purchase" style={{ borderRadius: 8 }} />
           </Form.Item>
 
           <Form.Item className="form-footer">
@@ -435,11 +516,52 @@ export default function TransactionsPage() {
               <Button onClick={() => setModalOpen(false)}>Cancel</Button>
               <Button type="primary" htmlType="submit"
                 className="gradient-btn-submit">
-                Create Transaction
+                Create Purchase
               </Button>
             </Space>
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* Edit Purchase Modal */}
+      <Modal
+        title="Edit Purchase"
+        open={editModalOpen}
+        onCancel={() => setEditModalOpen(false)}
+        footer={null}
+        destroyOnClose
+      >
+        {editingTxn && (
+          <Form form={editForm} layout="vertical" onFinish={handleEdit}>
+            <Form.Item label="Seller">
+              <Input value={editingTxn.sellerName} disabled />
+            </Form.Item>
+            <Form.Item
+              name="date"
+              label="Purchase Date"
+              rules={[{ required: true }]}
+            >
+              <DatePicker style={{ width: '100%', borderRadius: 8 }} format={DATE_FORMAT} />
+            </Form.Item>
+            <Form.Item label="Weight (kg)">
+              <InputNumber value={editingTxn.weightKg} disabled style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item label="Total">
+              <Input value={`₱${editingTxn.totalAmount.toFixed(2)}`} disabled />
+            </Form.Item>
+            <Form.Item name="notes" label="Notes (optional)">
+              <Input.TextArea rows={2} style={{ borderRadius: 8 }} />
+            </Form.Item>
+            <Form.Item className="form-footer">
+              <Space>
+                <Button onClick={() => setEditModalOpen(false)}>Cancel</Button>
+                <Button type="primary" htmlType="submit" className="gradient-btn-submit">
+                  Save Changes
+                </Button>
+              </Space>
+            </Form.Item>
+          </Form>
+        )}
       </Modal>
 
       {/* Signature Modal */}

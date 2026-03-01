@@ -71,7 +71,7 @@ export default function InventoryPage() {
         </div>
         <Space>
           <Text type="secondary">Select date:</Text>
-          <DatePicker value={selectedDate} onChange={(d) => d && setSelectedDate(d)} allowClear={false} />
+          <DatePicker value={selectedDate} onChange={(d) => d && setSelectedDate(d)} allowClear={false} format="MM/DD/YY" />
         </Space>
       </div>
 
@@ -104,7 +104,7 @@ export default function InventoryPage() {
         <Col xs={24} sm={8}>
           <Card className="stat-card-amber" styles={{ body: { padding: '20px 24px' } }}>
             <Statistic
-              title="Transactions"
+              title="Purchases"
               value={summary?.transactionCount ?? 0}
               prefix={<ShoppingCartOutlined className="icon-amber" />}
               valueStyle={{ fontWeight: 700 }}
@@ -128,7 +128,7 @@ export default function InventoryPage() {
         </Col>
         <Col xs={24} sm={8}>
           <Card className="card-rounded" styles={{ body: { padding: '20px 24px' } }}>
-            <Statistic title="Transactions" value={weeklyTxns.length} valueStyle={{ fontWeight: 600 }} />
+            <Statistic title="Purchases" value={weeklyTxns.length} valueStyle={{ fontWeight: 600 }} />
           </Card>
         </Col>
       </Row>
@@ -148,7 +148,7 @@ export default function InventoryPage() {
         </Col>
         <Col xs={24} sm={8}>
           <Card className="card-rounded" styles={{ body: { padding: '20px 24px' } }}>
-            <Statistic title="Transactions" value={monthlyTxns.length} valueStyle={{ fontWeight: 600 }} />
+            <Statistic title="Purchases" value={monthlyTxns.length} valueStyle={{ fontWeight: 600 }} />
           </Card>
         </Col>
       </Row>
@@ -168,7 +168,7 @@ export default function InventoryPage() {
         </Col>
         <Col xs={24} sm={8}>
           <Card className="gradient-card-cyan" styles={{ body: { padding: '20px 24px' } }}>
-            <Statistic title={<Text className="text-white-85">Total Transactions</Text>} value={transactions.length} valueStyle={{ color: '#fff', fontWeight: 700 }} />
+            <Statistic title={<Text className="text-white-85">Total Purchases</Text>} value={transactions.length} valueStyle={{ color: '#fff', fontWeight: 700 }} />
           </Card>
         </Col>
       </Row>

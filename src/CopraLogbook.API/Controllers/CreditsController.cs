@@ -40,4 +40,8 @@ public class CreditsController : BaseApiController
         var result = await _creditService.CreateFinancingAsync(request, GetCurrentUserId());
         return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
     }
+
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<CreditResponse>> Update(Guid id, [FromBody] UpdateCreditRequest request)
+        => Ok(await _creditService.UpdateAsync(id, request));
 }

@@ -141,7 +141,7 @@ export default function DashboardPage() {
         </div>
         <Space>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/transactions')}>
-            New Transaction
+            New Purchase
           </Button>
           <Button icon={<UserAddOutlined />} onClick={() => navigate('/sellers')}>
             Add Seller
@@ -192,7 +192,7 @@ export default function DashboardPage() {
             styles={{ body: { padding: '20px 24px' } }}
           >
             <Statistic
-              title={<Text type="secondary" className="text-sm">Total Transactions</Text>}
+              title={<Text type="secondary" className="text-sm">Total Purchases</Text>}
               value={stats?.transactionCount ?? 0}
               prefix={<ShoppingCartOutlined className="icon-green" />}
               valueStyle={{ color: '#1f2937', fontWeight: 700 }}
@@ -284,7 +284,7 @@ export default function DashboardPage() {
       <Row gutter={[16, 16]} style={{ marginTop: 24 }}>
         <Col xs={24} lg={14}>
           <Card
-            title={<Space><ShoppingCartOutlined /> Recent Transactions</Space>}
+            title={<Space><ShoppingCartOutlined /> Recent Purchases</Space>}
             extra={<Button type="link" onClick={() => navigate('/transactions')}>View All</Button>}
             className="card-rounded"
             styles={{ body: { padding: 0 } }}
@@ -295,7 +295,7 @@ export default function DashboardPage() {
               dataSource={recentTxns}
               pagination={false}
               size="small"
-              locale={{ emptyText: 'No transactions yet' }}
+              locale={{ emptyText: 'No purchases yet' }}
             />
           </Card>
         </Col>
@@ -345,7 +345,7 @@ export default function DashboardPage() {
             label="Effective Date"
             rules={[{ required: true }]}
           >
-            <DatePicker style={{ width: '100%' }} />
+            <DatePicker style={{ width: '100%' }} format="MM/DD/YY" />
           </Form.Item>
           <Form.Item name="notes" label="Notes (optional)">
             <Input.TextArea rows={2} placeholder="Reason for price change" />

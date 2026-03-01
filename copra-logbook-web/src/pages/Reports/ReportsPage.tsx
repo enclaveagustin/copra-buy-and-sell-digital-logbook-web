@@ -61,8 +61,8 @@ export default function ReportsPage() {
     {
       key: 'transactions',
       icon: <ShoppingCartOutlined className="report-icon-lg icon-indigo" />,
-      title: 'Transaction Summary',
-      description: 'All transactions with seller details, weights, prices, and grand totals.',
+      title: 'Purchase Summary',
+      description: 'All purchases with seller details, weights, prices, and grand totals.',
     },
     {
       key: 'credits',
@@ -93,6 +93,7 @@ export default function ReportsPage() {
             style={{ borderRadius: 8 }}
             placeholder={['From date', 'To date']}
             allowClear
+            format="MM/DD/YY"
           />
           <Button size="small" onClick={() => setPreset('today')}>Today</Button>
           <Button size="small" onClick={() => setPreset('week')}>This Week</Button>

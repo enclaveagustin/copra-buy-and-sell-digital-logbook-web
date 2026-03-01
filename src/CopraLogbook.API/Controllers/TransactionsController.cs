@@ -29,6 +29,10 @@ public class TransactionsController : BaseApiController
         return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
     }
 
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<TransactionResponse>> Update(Guid id, [FromBody] UpdateTransactionRequest request)
+        => Ok(await _transactionService.UpdateAsync(id, request));
+
     [HttpPost("{id:guid}/signature")]
     public async Task<IActionResult> UploadSignature(Guid id, IFormFile file)
     {

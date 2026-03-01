@@ -165,6 +165,27 @@ public class CreditService : ICreditService
             interest10, interest20, months);
     }
 
+    public async Task<CreditResponse> UpdateAsync(Guid id, UpdateCreditRequest request)
+    {
+        var credit = await _db.Credits
+            .Include(c => c.Seller)
+            .Include(c => c.Payments)
+            .FirstOrDefaultAsync(c => c.Id == id)
+            ?? throw new EntityNotFoundException("Credit", id);
+
+        if (credit.Status == CreditStatus.Paid)
+            throw new BusinessRuleException("Cannot edit a fully paid credit.");
+
+        credit.DateIssued = request.DateIssued;
+        credit.AmountBorrowed = request.AmountBorrowed;
+        credit.Remarks = request.Remarks;
+        credit.ComputeInterest(DateTime.UtcNow);
+
+        await _db.SaveChangesAsync();
+
+        return MapToResponse(credit);
+    }
+
     /// <summary>
     /// Maps a Credit entity to CreditResponse with dynamically computed interest
     /// based on months elapsed since DateIssued.

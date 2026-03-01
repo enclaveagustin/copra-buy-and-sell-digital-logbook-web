@@ -9,9 +9,11 @@ import type {
   TransferMemberRequest,
   Transaction,
   CreateTransactionRequest,
+  UpdateTransactionRequest,
   Credit,
   CreateCreditRequest,
   CreateFinancingRequest,
+  UpdateCreditRequest,
   Payment,
   CreatePaymentRequest,
   PriceHistory,
@@ -80,6 +82,7 @@ export const transactionsApi = {
   },
   getById: (id: string) => api.get<Transaction>(`/transactions/${id}`),
   create: (data: CreateTransactionRequest) => api.post<Transaction>('/transactions', data),
+  update: (id: string, data: UpdateTransactionRequest) => api.put<Transaction>(`/transactions/${id}`, data),
   uploadSignature: (id: string, file: File) => {
     const form = new FormData();
     form.append('file', file);
@@ -102,6 +105,7 @@ export const creditsApi = {
   getById: (id: string) => api.get<Credit>(`/credits/${id}`),
   create: (data: CreateCreditRequest) => api.post<Credit>('/credits', data),
   createFinancing: (data: CreateFinancingRequest) => api.post<Credit>('/credits/financing', data),
+  update: (id: string, data: UpdateCreditRequest) => api.put<Credit>(`/credits/${id}`, data),
 };
 
 // ─── Payments ───────────────────────────────────────────

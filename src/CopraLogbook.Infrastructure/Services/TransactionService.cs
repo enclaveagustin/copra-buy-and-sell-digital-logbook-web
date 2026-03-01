@@ -112,6 +112,22 @@ public class TransactionService : ITransactionService
             transaction.HasCredit, transaction.SignaturePath, transaction.Notes, transaction.CreatedAt);
     }
 
+    public async Task<TransactionResponse> UpdateAsync(Guid id, UpdateTransactionRequest request)
+    {
+        var t = await _db.Transactions.Include(t => t.Seller)
+            .FirstOrDefaultAsync(t => t.Id == id)
+            ?? throw new EntityNotFoundException("Transaction", id);
+
+        t.Date = request.Date;
+        t.Notes = request.Notes;
+        await _db.SaveChangesAsync();
+
+        return new TransactionResponse(
+            t.Id, t.SellerId, t.Seller!.FullName, t.Date,
+            t.WeightKg, t.PricePerKg, t.TotalAmount,
+            t.HasCredit, t.SignaturePath, t.Notes, t.CreatedAt);
+    }
+
     public async Task DeleteAsync(Guid id)
     {
         var transaction = await _db.Transactions.FindAsync(id)

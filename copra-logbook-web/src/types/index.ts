@@ -105,6 +105,11 @@ export interface CreateTransactionRequest {
   notes?: string;
 }
 
+export interface UpdateTransactionRequest {
+  date: string;
+  notes?: string;
+}
+
 // ─── Credit ─────────────────────────────────────────────
 export type CreditStatus = 'Unpaid' | 'Partial' | 'Paid';
 
@@ -140,6 +145,12 @@ export interface CreateCreditRequest {
 
 export interface CreateFinancingRequest {
   sellerId: string;
+  dateIssued: string;
+  amountBorrowed: number;
+  remarks?: string;
+}
+
+export interface UpdateCreditRequest {
   dateIssued: string;
   amountBorrowed: number;
   remarks?: string;

@@ -27,6 +27,7 @@ public record TransferMemberRequest(Guid MemberSellerId, Guid NewParentSellerId)
 
 // ──── Transaction ────
 public record CreateTransactionRequest(Guid SellerId, DateTime Date, decimal WeightKg, bool HasCredit, decimal? CreditAmount, string? Notes = null);
+public record UpdateTransactionRequest(DateTime Date, string? Notes);
 public record TransactionResponse(
     Guid Id, Guid SellerId, string SellerName, DateTime Date,
     decimal WeightKg, decimal PricePerKg, decimal TotalAmount,
@@ -35,6 +36,7 @@ public record TransactionResponse(
 // ──── Credit ────
 public record CreateCreditRequest(Guid SellerId, Guid? TransactionId, DateTime DateIssued, decimal AmountBorrowed, string? Remarks, bool IsFinancing = false);
 public record CreateFinancingRequest(Guid SellerId, DateTime DateIssued, decimal AmountBorrowed, string? Remarks);  // Standalone loan
+public record UpdateCreditRequest(DateTime DateIssued, decimal AmountBorrowed, string? Remarks);
 public record CreditResponse(
     Guid Id, Guid SellerId, Guid? TransactionId, string SellerName,
     DateTime DateIssued, decimal AmountBorrowed, decimal InterestRate, decimal InterestAmount,

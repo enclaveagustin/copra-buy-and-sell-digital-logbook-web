@@ -29,7 +29,7 @@ export default function AppLayout() {
   const menuItems = [
     { key: '/', icon: <DashboardOutlined />, label: 'Dashboard' },
     { key: '/sellers', icon: <TeamOutlined />, label: 'Sellers' },
-    { key: '/transactions', icon: <ShoppingCartOutlined />, label: 'Transactions' },
+    { key: '/transactions', icon: <ShoppingCartOutlined />, label: 'Purchases' },
     { key: '/credits', icon: <CreditCardOutlined />, label: 'Credits / Utang' },
     { key: '/price-history', icon: <DollarOutlined />, label: 'Price History' },
     { key: '/inventory', icon: <BarChartOutlined />, label: 'Inventory' },

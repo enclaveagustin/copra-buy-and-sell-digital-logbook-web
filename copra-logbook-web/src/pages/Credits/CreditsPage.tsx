@@ -21,14 +21,16 @@ import {
   Tabs,
   Input,
 } from 'antd';
-import { DollarOutlined, EyeOutlined, WarningOutlined, DownloadOutlined, PlusOutlined, BankOutlined } from '@ant-design/icons';
+import { DollarOutlined, EyeOutlined, WarningOutlined, DownloadOutlined, PlusOutlined, BankOutlined, EditOutlined } from '@ant-design/icons';
 import { creditsApi, paymentsApi, sellersApi } from '../../services/endpoints';
-import type { Credit, Payment, CreatePaymentRequest, CreateFinancingRequest, Seller } from '../../types';
+import type { Credit, Payment, CreatePaymentRequest, CreateFinancingRequest, UpdateCreditRequest, Seller } from '../../types';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { exportToCsv } from '../../utils/exportCsv';
 
 const { Title, Text } = Typography;
+
+const DATE_FORMAT = 'MM/DD/YY';
 
 const statusColors: Record<string, string> = {
   Unpaid: 'red',
@@ -50,6 +52,8 @@ export default function CreditsPage() {
   const [paymentsLoading, setPaymentsLoading] = useState(false);
   const [form] = Form.useForm();
   const [financingForm] = Form.useForm();
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editForm] = Form.useForm();
 
   // Fetch sellers for the financing dropdown
   useEffect(() => {
@@ -78,6 +82,34 @@ export default function CreditsPage() {
     if (typeFilter === 'financing') return c.isFinancing;
     return true;
   });
+
+  const openEdit = (credit: Credit) => {
+    setSelectedCredit(credit);
+    editForm.setFieldsValue({
+      dateIssued: dayjs(credit.dateIssued),
+      amountBorrowed: credit.amountBorrowed,
+      remarks: credit.remarks,
+    });
+    setEditModalOpen(true);
+  };
+
+  const handleEditCredit = async (values: { dateIssued: dayjs.Dayjs; amountBorrowed: number; remarks?: string }) => {
+    if (!selectedCredit) return;
+    const req: UpdateCreditRequest = {
+      dateIssued: values.dateIssued.format('YYYY-MM-DD'),
+      amountBorrowed: values.amountBorrowed,
+      remarks: values.remarks,
+    };
+    try {
+      await creditsApi.update(selectedCredit.id, req);
+      message.success('Credit updated');
+      setEditModalOpen(false);
+      fetchCredits();
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { detail?: string } } };
+      message.error(error.response?.data?.detail || 'Failed to update credit');
+    }
+  };
 
   const fetchPayments = async (creditId: string) => {
     setPaymentsLoading(true);
@@ -153,11 +185,11 @@ export default function CreditsPage() {
       width: 120,
       render: (_, record) => (
         <Tag color={record.isFinancing ? 'purple' : 'blue'}>
-          {record.isFinancing ? 'Financing' : 'Transaction'}
+          {record.isFinancing ? 'Financing' : 'Purchase'}
         </Tag>
       ),
       filters: [
-        { text: 'Transaction', value: false },
+        { text: 'Purchase', value: false },
         { text: 'Financing', value: true },
       ],
       onFilter: (value, record) => record.isFinancing === value,
@@ -220,7 +252,7 @@ export default function CreditsPage() {
     {
       title: 'Date',
       dataIndex: 'createdAt',
-      render: (val: string) => dayjs(val).format('MM/DD/YY'),
+      render: (val: string) => dayjs(val).format(DATE_FORMAT),
       sorter: (a, b) => dayjs(a.createdAt).unix() - dayjs(b.createdAt).unix(),
       defaultSortOrder: 'descend',
     },
@@ -234,9 +266,14 @@ export default function CreditsPage() {
             Details
           </Button>
           {record.status !== 'Paid' && (
-            <Button type="link" icon={<DollarOutlined />} onClick={() => openPay(record)}>
-              Pay
-            </Button>
+            <>
+              <Button type="link" icon={<EditOutlined />} onClick={() => openEdit(record)}>
+                Edit
+              </Button>
+              <Button type="link" icon={<DollarOutlined />} onClick={() => openPay(record)}>
+                Pay
+              </Button>
+            </>
           )}
         </Space>
       ),
@@ -246,7 +283,7 @@ export default function CreditsPage() {
   const handleExportCsv = () => {
     exportToCsv(`credits_${dayjs().format('YYYY-MM-DD')}.csv`, filteredCredits, [
       { key: 'sellerName', header: 'Seller' },
-      { key: 'isFinancing', header: 'Type', format: (v) => v ? 'Financing' : 'Transaction' },
+      { key: 'isFinancing', header: 'Type', format: (v) => v ? 'Financing' : 'Purchase' },
       { key: 'amountBorrowed', header: 'Amount Borrowed', format: (v) => (v as number).toFixed(2) },
       { key: 'monthsElapsed', header: 'Months Elapsed' },
       { key: 'interest10Pct', header: '10% Interest', format: (v) => (v as number).toFixed(2) },
@@ -256,7 +293,7 @@ export default function CreditsPage() {
       { key: 'totalPaid', header: 'Total Paid', format: (v) => (v as number).toFixed(2) },
       { key: 'balanceRemaining', header: 'Balance', format: (v) => (v as number).toFixed(2) },
       { key: 'status', header: 'Status' },
-      { key: 'createdAt', header: 'Date', format: (v) => dayjs(v as string).format('MM/DD/YY') },
+      { key: 'createdAt', header: 'Date', format: (v) => dayjs(v as string).format(DATE_FORMAT) },
     ]);
     message.success(`Exported ${filteredCredits.length} credits`);
   };
@@ -304,7 +341,7 @@ export default function CreditsPage() {
           },
           {
             key: 'transaction',
-            label: `From Transactions (${credits.filter(c => !c.isFinancing).length})`,
+            label: `From Purchases (${credits.filter(c => !c.isFinancing).length})`,
           },
           {
             key: 'financing',
@@ -405,8 +442,8 @@ export default function CreditsPage() {
               <Descriptions.Item label="10% Interest">₱{selectedCredit.interest10Pct.toFixed(2)}</Descriptions.Item>
               <Descriptions.Item label="20% Interest">₱{selectedCredit.interest20Pct.toFixed(2)}</Descriptions.Item>
               <Descriptions.Item label="Applied Rate" span={2}>
-                <Tag color={selectedCredit.monthsElapsed > 8 ? 'red' : 'green'}>
-                  {selectedCredit.monthsElapsed > 8 ? '20% (beyond 8 months)' : '10% (within 8 months)'}
+                <Tag color={selectedCredit.monthsElapsed <= 1 ? 'green' : selectedCredit.monthsElapsed > 8 ? 'red' : 'green'}>
+                  {selectedCredit.monthsElapsed <= 1 ? '0% (grace period)' : selectedCredit.monthsElapsed > 8 ? '20% (beyond 8 months)' : '10% (within 8 months)'}
                 </Tag>
                 {' '}→ Total Interest: <Text strong>₱{selectedCredit.interestAmount.toFixed(2)}</Text>
               </Descriptions.Item>
@@ -431,7 +468,7 @@ export default function CreditsPage() {
                   children: (
                     <div>
                       <Text strong>₱{p.amountPaid.toFixed(2)}</Text>
-                      <Text type="secondary"> — {dayjs(p.paymentDate).format('MM/DD/YY')}</Text>
+                      <Text type="secondary"> — {dayjs(p.paymentDate).format(DATE_FORMAT)}</Text>
                       <br />
                       <Text type="secondary" style={{ fontSize: 12 }}>
                         Balance after: ₱{p.balanceRemaining.toFixed(2)}
@@ -467,7 +504,7 @@ export default function CreditsPage() {
                 rules={[{ required: true }]}
                 initialValue={dayjs()}
               >
-                <DatePicker style={{ width: '100%' }} />
+                <DatePicker style={{ width: '100%' }} format={DATE_FORMAT} />
               </Form.Item>
               <Form.Item
                 name="amountPaid"
@@ -527,7 +564,7 @@ export default function CreditsPage() {
             label="Date Issued"
             rules={[{ required: true }]}
           >
-            <DatePicker style={{ width: '100%' }} />
+            <DatePicker style={{ width: '100%' }} format={DATE_FORMAT} />
           </Form.Item>
           <Form.Item
             name="amountBorrowed"
@@ -549,6 +586,43 @@ export default function CreditsPage() {
             </Space>
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* Edit Credit Modal */}
+      <Modal
+        title={`Edit Credit — ${selectedCredit?.sellerName}`}
+        open={editModalOpen}
+        onCancel={() => setEditModalOpen(false)}
+        footer={null}
+        destroyOnClose
+      >
+        {selectedCredit && (
+          <Form form={editForm} layout="vertical" onFinish={handleEditCredit}>
+            <Form.Item
+              name="dateIssued"
+              label="Date Issued"
+              rules={[{ required: true }]}
+            >
+              <DatePicker style={{ width: '100%' }} format={DATE_FORMAT} />
+            </Form.Item>
+            <Form.Item
+              name="amountBorrowed"
+              label="Amount Borrowed (₱)"
+              rules={[{ required: true, message: 'Enter amount' }]}
+            >
+              <InputNumber min={0.01} precision={2} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name="remarks" label="Remarks (optional)">
+              <Input.TextArea rows={2} />
+            </Form.Item>
+            <Form.Item className="form-footer">
+              <Space>
+                <Button onClick={() => setEditModalOpen(false)}>Cancel</Button>
+                <Button type="primary" htmlType="submit" className="gradient-btn-submit">Save Changes</Button>
+              </Space>
+            </Form.Item>
+          </Form>
+        )}
       </Modal>
     </div>
   );
