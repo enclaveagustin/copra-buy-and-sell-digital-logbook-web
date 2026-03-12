@@ -26,14 +26,14 @@ Run from the project root directory:
 ### Windows (PowerShell)
 ```powershell
 # Build frontend
-cd copra-logbook-web
+cd copra-buy-and-sell-digital-logbook-web
 npm ci
 npm run build
 
 # Copy frontend to backend wwwroot
 cd ..
 New-Item -ItemType Directory -Force -Path "src\CopraLogbook.API\wwwroot" | Out-Null
-Copy-Item -Path "copra-logbook-web\dist\*" -Destination "src\CopraLogbook.API\wwwroot" -Recurse -Force
+Copy-Item -Path "copra-buy-and-sell-digital-logbook-web\dist\*" -Destination "src\CopraLogbook.API\wwwroot" -Recurse -Force
 
 # Publish as self-contained exe
 dotnet publish src/CopraLogbook.API/CopraLogbook.API.csproj -c Release -r win-x64 -o publish
@@ -41,12 +41,12 @@ dotnet publish src/CopraLogbook.API/CopraLogbook.API.csproj -c Release -r win-x6
 
 ### Windows (Command Prompt)
 ```cmd
-cd copra-logbook-web
+cd copra-buy-and-sell-digital-logbook-web
 npm ci
 npm run build
 cd ..
 mkdir src\CopraLogbook.API\wwwroot
-xcopy copra-logbook-web\dist src\CopraLogbook.API\wwwroot /E /I /Y
+xcopy copra-buy-and-sell-digital-logbook-web\dist src\CopraLogbook.API\wwwroot /E /I /Y
 dotnet publish src/CopraLogbook.API/CopraLogbook.API.csproj -c Release -r win-x64 -o publish
 ```
 
@@ -57,7 +57,7 @@ dotnet publish src/CopraLogbook.API/CopraLogbook.API.csproj -c Release -r win-x6
 ### 1. Build the React Frontend
 
 ```bash
-cd copra-logbook-web
+cd copra-buy-and-sell-digital-logbook-web
 npm ci                 # Clean install dependencies
 npm run build          # Build for production → creates dist/ folder
 cd ..
@@ -70,7 +70,7 @@ The backend serves static files from the `wwwroot` folder:
 ```powershell
 # PowerShell
 New-Item -ItemType Directory -Force -Path "src\CopraLogbook.API\wwwroot" | Out-Null
-Copy-Item -Path "copra-logbook-web\dist\*" -Destination "src\CopraLogbook.API\wwwroot" -Recurse -Force
+Copy-Item -Path "copra-buy-and-sell-digital-logbook-web\dist\*" -Destination "src\CopraLogbook.API\wwwroot" -Recurse -Force
 ```
 
 ### 3. Publish the .NET Application

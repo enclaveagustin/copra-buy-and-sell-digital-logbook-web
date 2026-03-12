@@ -110,7 +110,7 @@ Copra Buy-and-Sell Digital Logbook/
 │   ├── CopraLogbook.Application/     # DTOs, service interfaces, validators
 │   ├── CopraLogbook.Infrastructure/  # EF Core, services, migrations, seeder
 │   └── CopraLogbook.API/             # Controllers, middleware, Program.cs
-├── copra-logbook-web/                # React frontend
+├── copra-buy-and-sell-digital-logbook-web/  # React frontend
 │   └── src/
 │       ├── components/               # Shared components (Layout, Signature)
 │       ├── context/                  # Auth context provider
@@ -170,7 +170,7 @@ On first run, the database is automatically seeded with:
 
 ```bash
 # Navigate to frontend
-cd copra-logbook-web
+cd copra-buy-and-sell-digital-logbook-web
 
 # Install dependencies
 npm install
@@ -185,9 +185,9 @@ The frontend will start on `http://localhost:5173` and proxy API requests to `ht
 
 ```bash
 # Build frontend
-cd copra-logbook-web
+cd copra-buy-and-sell-digital-logbook-web
 npm run build
-# Output: copra-logbook-web/dist/
+# Output: copra-buy-and-sell-digital-logbook-web/dist/
 ```
 
 ---
@@ -307,7 +307,7 @@ cd src
 dotnet test ../CopraLogbook.slnx
 
 # Run frontend tests
-cd copra-logbook-web
+cd copra-buy-and-sell-digital-logbook-web
 npm test
 ```
 

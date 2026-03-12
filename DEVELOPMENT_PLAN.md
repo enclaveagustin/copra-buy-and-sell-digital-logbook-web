@@ -52,7 +52,7 @@ Copra Buy-and-Sell Digital Logbook/
 │   ├── CopraLogbook.Application/        # Interfaces, DTOs, services, validators
 │   ├── CopraLogbook.Infrastructure/     # EF Core, SQLite, file storage, services
 │   └── CopraLogbook.API/               # Controllers, middleware, DI configuration
-├── copra-logbook-web/                   # React + TypeScript frontend (Vite)
+├── copra-buy-and-sell-digital-logbook-web/   # React + TypeScript frontend (Vite)
 │   └── src/
 │       ├── components/                  # Layout, Signature modal
 │       ├── context/                     # AuthContext
@@ -341,14 +341,14 @@ Transaction (*) ──── references ──── (1) PriceHistory
 
 ### 6.1 Project Setup
 
-1. `npm create vite@latest copra-logbook-web -- --template react-ts`
+1. `npm create vite@latest copra-buy-and-sell-digital-logbook-web -- --template react-ts`
 2. Install dependencies per section 2.4
 3. Configure Vite proxy to API during development
 
 ### 6.2 Folder Structure (Implemented)
 
 ```
-copra-logbook-web/
+copra-buy-and-sell-digital-logbook-web/
 ├── src/
 │   ├── services/         # Axios instance (api.ts), endpoint definitions (endpoints.ts)
 │   ├── context/          # AuthContext with JWT token management

@@ -47,7 +47,7 @@ Copra Buy-and-Sell Digital Logbook/
 │   ├── CopraLogbook.Application/              # Interfaces, DTOs, services, validators
 │   ├── CopraLogbook.Infrastructure/           # EF Core, SQLite, services implementation
 │   └── CopraLogbook.API/                      # Controllers, middleware, Program.cs
-├── copra-logbook-web/                          # React + TypeScript frontend
+├── copra-buy-and-sell-digital-logbook-web/      # React + TypeScript frontend
 │   └── src/
 │       ├── components/                         # Layout, Signature, Auth (ProtectedRoute)
 │       ├── context/                            # AuthContext (JWT token management)
@@ -149,7 +149,7 @@ dotnet test CopraLogbook.slnx --verbosity minimal
 ### Frontend Tests
 
 ```bash
-cd copra-logbook-web
+cd copra-buy-and-sell-digital-logbook-web
 npm test          # vitest run
 npm run test:watch  # vitest (watch mode)
 # 17 tests across 4 files
@@ -180,17 +180,17 @@ cd src/CopraLogbook.API
 dotnet run --urls "http://localhost:5000"
 
 # Frontend
-cd copra-logbook-web
+cd copra-buy-and-sell-digital-logbook-web
 npm run dev        # Dev server on http://localhost:5173 (proxied to :5000)
 npm run build      # Production build → dist/
 
 # Tests
 dotnet test CopraLogbook.slnx            # All backend tests
-cd copra-logbook-web && npm test          # All frontend tests
+cd copra-buy-and-sell-digital-logbook-web && npm test          # All frontend tests
 
 # Build checks
 dotnet build CopraLogbook.slnx           # Backend build
-cd copra-logbook-web && npx tsc -b       # TypeScript check
+cd copra-buy-and-sell-digital-logbook-web && npx tsc -b       # TypeScript check
 ```
 
 ---

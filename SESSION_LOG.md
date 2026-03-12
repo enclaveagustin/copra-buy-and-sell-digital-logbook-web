@@ -67,7 +67,7 @@ Server-side report generation for 3 report types, each available as PDF and Exce
 | File | Change |
 |------|--------|
 | `src/CopraLogbook.API/Program.cs` | Registered `IReportService` in DI; set `QuestPDF.Settings.License = LicenseType.Community` |
-| `copra-logbook-web/src/pages/Reports/ReportsPage.tsx` | Added date range picker and PDF/Excel download buttons per report type |
+| `copra-buy-and-sell-digital-logbook-web/src/pages/Reports/ReportsPage.tsx` | Added date range picker and PDF/Excel download buttons per report type |
 
 ### API Endpoint
 
@@ -363,12 +363,12 @@ After the fix:
 
 | File | Tests |
 |------|-------|
-| `copra-logbook-web/src/test/setup.ts` | — |
-| `copra-logbook-web/src/test/test-utils.tsx` | — |
-| `copra-logbook-web/src/pages/Login/LoginPage.test.tsx` | 4 |
-| `copra-logbook-web/src/components/Auth/ProtectedRoute.test.tsx` | 4 |
-| `copra-logbook-web/src/context/AuthContext.test.tsx` | 6 |
-| `copra-logbook-web/src/App.test.tsx` | 3 |
+| `copra-buy-and-sell-digital-logbook-web/src/test/setup.ts` | — |
+| `copra-buy-and-sell-digital-logbook-web/src/test/test-utils.tsx` | — |
+| `copra-buy-and-sell-digital-logbook-web/src/pages/Login/LoginPage.test.tsx` | 4 |
+| `copra-buy-and-sell-digital-logbook-web/src/components/Auth/ProtectedRoute.test.tsx` | 4 |
+| `copra-buy-and-sell-digital-logbook-web/src/context/AuthContext.test.tsx` | 6 |
+| `copra-buy-and-sell-digital-logbook-web/src/App.test.tsx` | 3 |
 
 ---
 
@@ -377,10 +377,10 @@ After the fix:
 | File | Changes |
 |------|---------|
 | `src/CopraLogbook.API/Program.cs` | Added `IsRelational()` check for migration; added `public partial class Program { }` for WebApplicationFactory; added stale migration lock cleanup before `MigrateAsync()` |
-| `copra-logbook-web/vite.config.ts` | Added `/// <reference types="vitest/config" />` and `test` config block |
-| `copra-logbook-web/package.json` | Added test scripts and devDependencies (vitest, testing-library, jsdom) |
-| `copra-logbook-web/src/pages/Reports/ReportsPage.tsx` | Fixed unused `dayjs` default import |
-| `copra-logbook-web/src/utils/exportCsv.ts` | Fixed generic constraint (`T extends object`) and property access cast |
+| `copra-buy-and-sell-digital-logbook-web/vite.config.ts` | Added `/// <reference types="vitest/config" />` and `test` config block |
+| `copra-buy-and-sell-digital-logbook-web/package.json` | Added test scripts and devDependencies (vitest, testing-library, jsdom) |
+| `copra-buy-and-sell-digital-logbook-web/src/pages/Reports/ReportsPage.tsx` | Fixed unused `dayjs` default import |
+| `copra-buy-and-sell-digital-logbook-web/src/utils/exportCsv.ts` | Fixed generic constraint (`T extends object`) and property access cast |
 | `DEVELOPMENT_PLAN.md` | Updated header, NuGet/npm packages, testing strategy, Phase 5 & 6 status |
 | `README.md` | Updated badges, added Testing/Reporting sections, added test run commands |
 
