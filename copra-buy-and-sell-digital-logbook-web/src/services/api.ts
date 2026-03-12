@@ -8,7 +8,7 @@ const api = axios.create({
 
 // Request interceptor — attach JWT
 api.interceptors.request.use((config) => {
-  const raw = localStorage.getItem('auth');
+  const raw = sessionStorage.getItem('auth');
   if (raw) {
     const auth = JSON.parse(raw);
     config.headers.Authorization = `Bearer ${auth.accessToken}`;
@@ -25,16 +25,16 @@ api.interceptors.response.use(
       original._retry = true;
       try {
         const { data } = await axios.post('/api/auth/refresh', {}, { withCredentials: true });
-        const raw = localStorage.getItem('auth');
+        const raw = sessionStorage.getItem('auth');
         if (raw) {
           const auth = JSON.parse(raw);
           auth.accessToken = data.accessToken;
-          localStorage.setItem('auth', JSON.stringify(auth));
+          sessionStorage.setItem('auth', JSON.stringify(auth));
         }
         original.headers.Authorization = `Bearer ${data.accessToken}`;
         return api(original);
       } catch {
-        localStorage.removeItem('auth');
+        sessionStorage.removeItem('auth');
         window.location.href = '/login';
       }
     }
