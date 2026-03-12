@@ -19,11 +19,11 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 describe('AuthContext', () => {
   beforeEach(() => {
-    localStorage.clear();
+    sessionStorage.clear();
     vi.restoreAllMocks();
   });
 
-  it('starts with null user when no localStorage', () => {
+  it('starts with null user when no sessionStorage', () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
 
     expect(result.current.user).toBeNull();
@@ -31,8 +31,8 @@ describe('AuthContext', () => {
     expect(result.current.isAdmin).toBe(false);
   });
 
-  it('hydrates user from localStorage', () => {
-    localStorage.setItem(
+  it('hydrates user from sessionStorage', () => {
+    sessionStorage.setItem(
       'auth',
       JSON.stringify({ accessToken: 'tok', fullName: 'Admin', role: 'Admin' }),
     );
@@ -60,11 +60,11 @@ describe('AuthContext', () => {
     expect(result.current.isAuthenticated).toBe(true);
     expect(result.current.user?.fullName).toBe('Test User');
     expect(result.current.isAdmin).toBe(false);
-    expect(localStorage.getItem('auth')).toBeTruthy();
+    expect(sessionStorage.getItem('auth')).toBeTruthy();
   });
 
   it('logout clears user state', async () => {
-    localStorage.setItem(
+    sessionStorage.setItem(
       'auth',
       JSON.stringify({ accessToken: 'tok', fullName: 'Admin', role: 'Admin' }),
     );
@@ -81,7 +81,7 @@ describe('AuthContext', () => {
 
     expect(result.current.isAuthenticated).toBe(false);
     expect(result.current.user).toBeNull();
-    expect(localStorage.getItem('auth')).toBeNull();
+    expect(sessionStorage.getItem('auth')).toBeNull();
   });
 
   it('throws when useAuth is used outside AuthProvider', () => {
@@ -96,7 +96,7 @@ describe('AuthContext', () => {
   });
 
   it('isAdmin is true only for Admin role', () => {
-    localStorage.setItem(
+    sessionStorage.setItem(
       'auth',
       JSON.stringify({ accessToken: 'tok', fullName: 'Cashier', role: 'Cashier' }),
     );

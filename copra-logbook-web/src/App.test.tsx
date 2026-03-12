@@ -38,7 +38,7 @@ vi.mock('./pages/Reports/ReportsPage', () => ({
 
 describe('App routing', () => {
   beforeEach(() => {
-    localStorage.clear();
+    sessionStorage.clear();
     window.history.pushState({}, '', '/login');
   });
 
@@ -54,7 +54,7 @@ describe('App routing', () => {
   });
 
   it('renders protected pages when authenticated', () => {
-    localStorage.setItem(
+    sessionStorage.setItem(
       'auth',
       JSON.stringify({ accessToken: 'tok', fullName: 'Admin', role: 'Admin' }),
     );

@@ -20,9 +20,9 @@ import {
   Input,
   Divider,
 } from 'antd';
-import { PlusOutlined, EyeOutlined, ShoppingCartOutlined, DollarOutlined, DownloadOutlined, FilterOutlined, PrinterOutlined, EditOutlined } from '@ant-design/icons';
+import { PlusOutlined, EyeOutlined, ShoppingCartOutlined, DollarOutlined, DownloadOutlined, FilterOutlined, PrinterOutlined, EditOutlined, MinusCircleOutlined } from '@ant-design/icons';
 import { transactionsApi, sellersApi, priceHistoryApi } from '../../services/endpoints';
-import type { Transaction, Seller, CreateTransactionRequest, UpdateTransactionRequest, CreateSellerRequest } from '../../types';
+import type { Transaction, Seller, CreateTransactionRequest, UpdateTransactionRequest, CreateSellerRequest, SackEntry } from '../../types';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import isBetween from 'dayjs/plugin/isBetween';
@@ -35,6 +35,21 @@ const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
 
 const DATE_FORMAT = 'MM/DD/YY';
+
+interface SackRow {
+  sacks: number | null;
+  weightKg: number | null;
+}
+
+function computeSackTotals(rows: SackRow[], price: number | null) {
+  const valid = rows.filter(r => r.sacks && r.sacks > 0 && r.weightKg && r.weightKg > 0);
+  const totalSacks = valid.reduce((s, r) => s + (r.sacks ?? 0), 0);
+  const grossWeight = valid.reduce((s, r) => s + (r.weightKg ?? 0), 0);
+  const tareWeight = totalSacks > 1 ? Math.round(totalSacks * 0.3 * 100) / 100 : totalSacks === 1 ? 0.5 : 0;
+  const netWeight = Math.round((grossWeight - tareWeight) * 100) / 100;
+  const totalAmount = price && netWeight > 0 ? Math.round(netWeight * price * 100) / 100 : 0;
+  return { totalSacks, grossWeight, tareWeight, netWeight, totalAmount };
+}
 
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -50,6 +65,7 @@ export default function TransactionsPage() {
   const [dateRange, setDateRange] = useState<[dayjs.Dayjs, dayjs.Dayjs] | null>(null);
   const [sellerFilter, setSellerFilter] = useState<string | undefined>(undefined);
   const [newSellerName, setNewSellerName] = useState('');
+  const [sackRows, setSackRows] = useState<SackRow[]>([{ sacks: null, weightKg: null }]);
   const [form] = Form.useForm();
   const [editForm] = Form.useForm();
 
@@ -82,6 +98,7 @@ export default function TransactionsPage() {
     form.resetFields();
     setHasCredit(false);
     setNewSellerName('');
+    setSackRows([{ sacks: null, weightKg: null }]);
     setModalOpen(true);
   };
 
@@ -99,18 +116,34 @@ export default function TransactionsPage() {
     }
   };
 
+  const addSackRow = () => setSackRows(prev => [...prev, { sacks: null, weightKg: null }]);
+  const removeSackRow = (idx: number) => setSackRows(prev => prev.filter((_, i) => i !== idx));
+  const updateSackRow = (idx: number, field: keyof SackRow, value: number | null) => {
+    setSackRows(prev => prev.map((r, i) => i === idx ? { ...r, [field]: value } : r));
+  };
+
+  const totals = computeSackTotals(sackRows, currentPrice);
+
   const handleCreate = async (values: {
     sellerId: string;
     date: dayjs.Dayjs;
-    weightKg: number;
     hasCredit: boolean;
     creditAmount?: number;
     notes?: string;
   }) => {
+    const validEntries: SackEntry[] = sackRows
+      .filter(r => r.sacks && r.sacks > 0 && r.weightKg && r.weightKg > 0)
+      .map(r => ({ sacks: r.sacks!, weightKg: r.weightKg! }));
+
+    if (validEntries.length === 0) {
+      message.error('Add at least one sack entry with valid values');
+      return;
+    }
+
     const req: CreateTransactionRequest = {
       sellerId: values.sellerId,
       date: values.date.format('YYYY-MM-DD'),
-      weightKg: values.weightKg,
+      sackEntries: validEntries,
       hasCredit: values.hasCredit ?? false,
       creditAmount: values.creditAmount,
       notes: values.notes,
@@ -164,48 +197,142 @@ export default function TransactionsPage() {
     fetchTransactions();
   };
 
-  const printReceipt = (txn: Transaction) => {
-    const printWindow = window.open('', '_blank', 'width=400,height=600');
+  const printReceipt = async (txn: Transaction) => {
+    // Fetch seller profile for C.A. and total sales data
+    let sellerTotalSales = 0;
+    let sellerOutstandingCA = 0;
+    try {
+      const profile = await sellersApi.getProfile(txn.sellerId);
+      sellerTotalSales = profile.totalAmountEarned;
+      sellerOutstandingCA = profile.outstandingBalance;
+    } catch { /* proceed without seller data */ }
+
+    const netPayout = sellerTotalSales - sellerOutstandingCA;
+
+    const printWindow = window.open('', '_blank', 'width=500,height=700');
     if (!printWindow) {
       message.error('Please allow popups for this site');
       return;
     }
+
+    const entries = txn.sackEntries ?? [];
+    const hasSackData = entries.length > 0 && txn.numberOfSacks > 0;
+
+    // Build sack entries HTML
+    let sackEntriesHtml = '';
+    if (hasSackData) {
+      sackEntriesHtml = entries.map(e => `
+        <div class="sack-row">
+          <span class="sack-count">${e.sacks}</span>
+          <span class="sack-dash"> — </span>
+          <span class="sack-weight">${e.weightKg.toFixed(0)}</span>
+        </div>
+      `).join('');
+    }
+
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
       <head>
         <title>Purchase Receipt</title>
         <style>
-          body { font-family: 'Courier New', monospace; padding: 20px; max-width: 300px; margin: 0 auto; }
-          .header { text-align: center; border-bottom: 2px dashed #333; padding-bottom: 10px; margin-bottom: 10px; }
-          .title { font-size: 18px; font-weight: bold; }
-          .subtitle { font-size: 12px; color: #666; }
-          .row { display: flex; justify-content: space-between; margin: 8px 0; }
-          .label { color: #666; }
-          .value { font-weight: bold; }
-          .divider { border-top: 1px dashed #ccc; margin: 10px 0; }
-          .total { font-size: 20px; text-align: center; margin: 15px 0; }
-          .footer { text-align: center; font-size: 11px; color: #999; margin-top: 20px; border-top: 2px dashed #333; padding-top: 10px; }
-          @media print { body { margin: 0; } }
+          body { font-family: 'Courier New', monospace; padding: 20px; max-width: 380px; margin: 0 auto; font-size: 14px; }
+          .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 8px; margin-bottom: 12px; }
+          .header .title { font-size: 20px; font-weight: bold; letter-spacing: 2px; }
+          .header .seller { font-size: 16px; margin-top: 4px; }
+          .header .date { font-size: 13px; color: #555; }
+          .section { margin: 10px 0; }
+          .sack-row { display: flex; gap: 4px; font-size: 15px; line-height: 1.6; }
+          .sack-count { width: 30px; text-align: right; }
+          .sack-weight { width: 60px; text-align: right; }
+          .totals-line { display: flex; justify-content: space-between; border-top: 1px dashed #999; padding-top: 4px; margin-top: 4px; font-weight: bold; font-size: 15px; }
+          .calc-row { display: flex; justify-content: space-between; margin: 4px 0; font-size: 14px; }
+          .calc-label { color: #555; }
+          .calc-value { font-weight: bold; }
+          .divider { border-top: 2px dashed #333; margin: 10px 0; }
+          .divider-light { border-top: 1px dashed #ccc; margin: 8px 0; }
+          .grand-total { text-align: center; font-size: 22px; font-weight: bold; margin: 12px 0; padding: 8px; border: 2px solid #333; }
+          .deduction { color: #dc2626; }
+          .payout { color: #059669; }
+          .footer { text-align: center; font-size: 11px; color: #999; margin-top: 15px; border-top: 2px dashed #333; padding-top: 8px; }
+          @media print { body { margin: 0; padding: 10px; } }
         </style>
       </head>
       <body>
         <div class="header">
-          <div class="title">COPRA PURCHASE</div>
-          <div class="subtitle">Official Receipt</div>
+          <div class="title">COPRA</div>
+          <div class="seller">${txn.sellerName}</div>
+          <div class="date">${dayjs(txn.date).format(DATE_FORMAT)}</div>
         </div>
-        <div class="row"><span class="label">Date:</span><span class="value">${dayjs(txn.date).format(DATE_FORMAT)}</span></div>
-        <div class="row"><span class="label">Receipt #:</span><span class="value">${txn.id.slice(0, 8).toUpperCase()}</span></div>
-        <div class="divider"></div>
-        <div class="row"><span class="label">Seller:</span><span class="value">${txn.sellerName}</span></div>
-        <div class="row"><span class="label">Weight:</span><span class="value">${txn.weightKg.toFixed(2)} kg</span></div>
-        <div class="row"><span class="label">Price/kg:</span><span class="value">₱${txn.pricePerKg.toFixed(2)}</span></div>
-        <div class="divider"></div>
-        <div class="total">TOTAL: ₱${txn.totalAmount.toFixed(2)}</div>
-        ${txn.hasCredit ? '<div style="text-align:center;color:#dc2626;font-weight:bold;">* With Credit/Utang *</div>' : ''}
-        ${txn.notes ? `<div class="row"><span class="label">Notes:</span><span class="value">${txn.notes}</span></div>` : ''}
+
+        ${hasSackData ? `
+          <div class="section">
+            ${sackEntriesHtml}
+            <div class="totals-line">
+              <span>${txn.numberOfSacks} sacks</span>
+              <span>${txn.grossWeightKg.toFixed(0)} kg</span>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="calc-row">
+              <span class="calc-label">Gross Weight:</span>
+              <span class="calc-value">${txn.grossWeightKg.toFixed(2)} kg</span>
+            </div>
+            <div class="calc-row">
+              <span class="calc-label">Tare (${txn.numberOfSacks} × 0.3):</span>
+              <span class="calc-value deduction">−${txn.tareWeight.toFixed(2)} kg</span>
+            </div>
+            <div class="divider-light"></div>
+            <div class="calc-row">
+              <span class="calc-label">Net Weight:</span>
+              <span class="calc-value">${txn.weightKg.toFixed(2)} kg</span>
+            </div>
+          </div>
+          <div class="divider"></div>
+        ` : `
+          <div class="section">
+            <div class="calc-row">
+              <span class="calc-label">Weight:</span>
+              <span class="calc-value">${txn.weightKg.toFixed(2)} kg</span>
+            </div>
+          </div>
+          <div class="divider"></div>
+        `}
+
+        <div class="section">
+          <div class="calc-row">
+            <span class="calc-label">${txn.weightKg.toFixed(2)} kg × ₱${txn.pricePerKg.toFixed(2)}</span>
+            <span class="calc-value">=</span>
+          </div>
+        </div>
+
+        <div class="grand-total">₱${txn.totalAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
+
+        ${txn.hasCredit ? '<div style="text-align:center;color:#dc2626;font-weight:bold;margin-bottom:8px;">* C.A. / Utang Deducted *</div>' : ''}
+        ${txn.notes ? `<div class="calc-row"><span class="calc-label">Notes:</span><span class="calc-value">${txn.notes}</span></div>` : ''}
+
+        ${sellerTotalSales > 0 || sellerOutstandingCA > 0 ? `
+          <div class="divider"></div>
+          <div class="section">
+            <div class="calc-row">
+              <span class="calc-label">Total Sales:</span>
+              <span class="calc-value">₱${sellerTotalSales.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+            </div>
+            <div class="calc-row">
+              <span class="calc-label">C.A. Balance:</span>
+              <span class="calc-value deduction">${sellerOutstandingCA > 0 ? '−' : ''}₱${sellerOutstandingCA.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+            </div>
+            <div class="divider-light"></div>
+            <div class="calc-row">
+              <span class="calc-label">Net Payout:</span>
+              <span class="calc-value ${netPayout >= 0 ? 'payout' : 'deduction'}">₱${netPayout.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+            </div>
+          </div>
+        ` : ''}
+
         <div class="footer">
-          <div>Thank you for your business!</div>
+          <div>Receipt #${txn.id.slice(0, 8).toUpperCase()}</div>
           <div>${dayjs().format('YYYY-MM-DD HH:mm:ss')}</div>
         </div>
         <script>window.onload = function() { window.print(); }</script>
@@ -214,9 +341,6 @@ export default function TransactionsPage() {
     `);
     printWindow.document.close();
   };
-
-  const weightValue = Form.useWatch('weightKg', form);
-  const estimatedTotal = currentPrice && weightValue ? currentPrice * weightValue : null;
 
   // Apply client-side filters
   const filtered = transactions.filter((t) => {
@@ -235,7 +359,10 @@ export default function TransactionsPage() {
     exportToCsv(`purchases_${dayjs().format('YYYY-MM-DD')}.csv`, filtered, [
       { key: 'date', header: 'Date', format: (v) => dayjs(v as string).format('YYYY-MM-DD') },
       { key: 'sellerName', header: 'Seller' },
-      { key: 'weightKg', header: 'Weight (kg)', format: (v) => (v as number).toFixed(2) },
+      { key: 'numberOfSacks', header: 'Sacks' },
+      { key: 'grossWeightKg', header: 'Gross (kg)', format: (v) => (v as number).toFixed(2) },
+      { key: 'tareWeight', header: 'Tare (kg)', format: (v) => (v as number).toFixed(2) },
+      { key: 'weightKg', header: 'Net Weight (kg)', format: (v) => (v as number).toFixed(2) },
       { key: 'pricePerKg', header: 'Price/Kg', format: (v) => (v as number).toFixed(2) },
       { key: 'totalAmount', header: 'Total Amount', format: (v) => (v as number).toFixed(2) },
       { key: 'hasCredit', header: 'Has Credit', format: (v) => (v ? 'Yes' : 'No') },
@@ -258,7 +385,13 @@ export default function TransactionsPage() {
       render: (val: string) => <Text strong>{val}</Text>,
     },
     {
-      title: 'Weight (kg)',
+      title: 'Sacks',
+      dataIndex: 'numberOfSacks',
+      render: (val: number) => val > 0 ? val : '-',
+      align: 'right' as const,
+    },
+    {
+      title: 'Net Wt (kg)',
       dataIndex: 'weightKg',
       render: (val: number) => val.toFixed(2),
       align: 'right' as const,
@@ -273,7 +406,7 @@ export default function TransactionsPage() {
       title: 'Total',
       dataIndex: 'totalAmount',
       render: (val: number) => (
-        <Text strong style={{ color: '#6366f1' }}>₱{val.toFixed(2)}</Text>
+        <Text strong style={{ color: '#6366f1' }}>₱{val.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</Text>
       ),
       align: 'right' as const,
       sorter: (a, b) => a.totalAmount - b.totalAmount,
@@ -282,14 +415,7 @@ export default function TransactionsPage() {
       title: 'Credit',
       dataIndex: 'hasCredit',
       render: (val: boolean) =>
-        val ? <Tag color="red">With Credit</Tag> : <Tag color="green">No Credit</Tag>,
-    },
-    {
-      title: 'Notes',
-      dataIndex: 'notes',
-      width: 120,
-      ellipsis: true,
-      render: (val: string | null) => val ? <Tooltip title={val}><Text type="secondary">{val}</Text></Tooltip> : '-',
+        val ? <Tag color="red">With C.A.</Tag> : <Tag color="green">No Credit</Tag>,
     },
     {
       title: 'Actions',
@@ -407,17 +533,17 @@ export default function TransactionsPage() {
             const ta = data.reduce((s, r) => s + r.totalAmount, 0);
             return (
               <Table.Summary.Row style={{ background: '#fafafa' }}>
-                <Table.Summary.Cell index={0} colSpan={2}>
+                <Table.Summary.Cell index={0} colSpan={3}>
                   <strong>Page Total</strong>
                 </Table.Summary.Cell>
-                <Table.Summary.Cell index={2} align="right">
+                <Table.Summary.Cell index={3} align="right">
                   <strong>{tw.toFixed(2)}</strong>
                 </Table.Summary.Cell>
-                <Table.Summary.Cell index={3} />
-                <Table.Summary.Cell index={4} align="right">
-                <strong className="table-summary-total">₱{ta.toFixed(2)}</strong>
+                <Table.Summary.Cell index={4} />
+                <Table.Summary.Cell index={5} align="right">
+                <strong className="table-summary-total">₱{ta.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong>
                 </Table.Summary.Cell>
-                <Table.Summary.Cell index={5} colSpan={2} />
+                <Table.Summary.Cell index={6} colSpan={2} />
               </Table.Summary.Row>
             );
           }}
@@ -431,7 +557,7 @@ export default function TransactionsPage() {
         onCancel={() => setModalOpen(false)}
         footer={null}
         destroyOnClose
-        width={500}
+        width={600}
       >
         {currentPrice && (
           <Card size="small" className="info-card-blue">
@@ -479,21 +605,93 @@ export default function TransactionsPage() {
           >
             <DatePicker style={{ width: '100%', borderRadius: 8 }} format={DATE_FORMAT} />
           </Form.Item>
-          <Form.Item
-            name="weightKg"
-            label="Weight (kg)"
-            rules={[{ required: true, message: 'Enter weight' }]}
-          >
-            <InputNumber min={0.01} step={0.5} precision={2} style={{ width: '100%', borderRadius: 8 }} placeholder="e.g. 100.5" />
-          </Form.Item>
 
-          {estimatedTotal && (
-            <Card size="small" className="info-card-green">
-              <Text strong style={{ color: '#059669', fontSize: 16 }}>Estimated Total: ₱{estimatedTotal.toFixed(2)}</Text>
+          {/* Sack Weight Entries */}
+          <div className="sack-weights-section">
+            <Text strong style={{ display: 'block', marginBottom: 8 }}>Sack Weights</Text>
+            {sackRows.map((row, idx) => (
+              <Row key={idx} gutter={8} align="middle" style={{ marginBottom: 6 }}>
+                <Col span={6}>
+                  <InputNumber
+                    min={1}
+                    placeholder="Sacks"
+                    value={row.sacks}
+                    onChange={(v) => updateSackRow(idx, 'sacks', v)}
+                    style={{ width: '100%' }}
+                    addonAfter="pcs"
+                  />
+                </Col>
+                <Col span={1} style={{ textAlign: 'center' }}>
+                  <Text type="secondary">—</Text>
+                </Col>
+                <Col span={10}>
+                  <InputNumber
+                    min={0.01}
+                    step={1}
+                    precision={2}
+                    placeholder="Weight (kg)"
+                    value={row.weightKg}
+                    onChange={(v) => updateSackRow(idx, 'weightKg', v)}
+                    style={{ width: '100%' }}
+                    addonAfter="kg"
+                  />
+                </Col>
+                <Col span={5} style={{ textAlign: 'right' }}>
+                  {sackRows.length > 1 && (
+                    <Button
+                      type="text"
+                      danger
+                      icon={<MinusCircleOutlined />}
+                      onClick={() => removeSackRow(idx)}
+                      size="small"
+                    />
+                  )}
+                </Col>
+              </Row>
+            ))}
+            <Button type="dashed" onClick={addSackRow} icon={<PlusOutlined />} style={{ width: '100%', marginTop: 4 }}>
+              Add Row
+            </Button>
+          </div>
+
+          {/* Computation Summary */}
+          {totals.totalSacks > 0 && (
+            <Card size="small" style={{ marginBottom: 16, background: '#f0fdf4', borderColor: '#bbf7d0' }}>
+              <Row gutter={8}>
+                <Col span={12}>
+                  <Text type="secondary">Sacks:</Text> <Text strong>{totals.totalSacks}</Text>
+                </Col>
+                <Col span={12}>
+                  <Text type="secondary">Gross:</Text> <Text strong>{totals.grossWeight.toFixed(2)} kg</Text>
+                </Col>
+              </Row>
+              <Row gutter={8}>
+                <Col span={12}>
+                  <Text type="secondary">Tare ({totals.totalSacks > 1 ? `${totals.totalSacks} × 0.3` : '1 sack = 0.5'}):</Text>{' '}
+                  <Text strong style={{ color: '#dc2626' }}>−{totals.tareWeight.toFixed(2)} kg</Text>
+                </Col>
+                <Col span={12}>
+                  <Text type="secondary">Net:</Text> <Text strong>{totals.netWeight.toFixed(2)} kg</Text>
+                </Col>
+              </Row>
+              {totals.totalAmount > 0 && (
+                <>
+                  <Divider style={{ margin: '8px 0' }} />
+                  <div className="sack-total-preview">
+                    <Text style={{ fontSize: 11, color: '#666' }}>
+                      {totals.netWeight.toFixed(2)} kg × ₱{currentPrice?.toFixed(2)} =
+                    </Text>
+                    <br />
+                    <Text strong style={{ color: '#059669', fontSize: 20 }}>
+                      ₱{totals.totalAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                    </Text>
+                  </div>
+                </>
+              )}
             </Card>
           )}
 
-          <Form.Item name="hasCredit" label="Has Credit (Utang)?" valuePropName="checked">
+          <Form.Item name="hasCredit" label="Has Credit / C.A. (Utang)?" valuePropName="checked">
             <Switch onChange={setHasCredit} />
           </Form.Item>
 
@@ -543,11 +741,21 @@ export default function TransactionsPage() {
             >
               <DatePicker style={{ width: '100%', borderRadius: 8 }} format={DATE_FORMAT} />
             </Form.Item>
-            <Form.Item label="Weight (kg)">
-              <InputNumber value={editingTxn.weightKg} disabled style={{ width: '100%' }} />
-            </Form.Item>
+            {editingTxn.numberOfSacks > 0 && (
+              <Form.Item label="Sack Details">
+                <div className="sack-details-readonly">
+                  {(editingTxn.sackEntries ?? []).map((e, i) => (
+                    <div key={i}>{e.sacks} — {e.weightKg.toFixed(0)} kg</div>
+                  ))}
+                  <Divider style={{ margin: '4px 0' }} />
+                  <div><strong>{editingTxn.numberOfSacks} sacks, Gross: {editingTxn.grossWeightKg.toFixed(2)} kg</strong></div>
+                  <div>Tare: −{editingTxn.tareWeight.toFixed(2)} kg</div>
+                  <div><strong>Net: {editingTxn.weightKg.toFixed(2)} kg</strong></div>
+                </div>
+              </Form.Item>
+            )}
             <Form.Item label="Total">
-              <Input value={`₱${editingTxn.totalAmount.toFixed(2)}`} disabled />
+              <Input value={`₱${editingTxn.totalAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`} disabled />
             </Form.Item>
             <Form.Item name="notes" label="Notes (optional)">
               <Input.TextArea rows={2} style={{ borderRadius: 8 }} />

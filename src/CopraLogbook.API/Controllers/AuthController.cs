@@ -1,7 +1,9 @@
+using System.Threading.RateLimiting;
 using CopraLogbook.Application.DTOs;
 using CopraLogbook.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace CopraLogbook.API.Controllers;
 
@@ -13,6 +15,7 @@ public class AuthController : BaseApiController
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("AuthLimit")]
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)
     {
         var (response, refreshToken) = await _authService.LoginAsync(request);
@@ -20,6 +23,7 @@ public class AuthController : BaseApiController
         Response.Cookies.Append("refreshToken", refreshToken, new CookieOptions
         {
             HttpOnly = true,
+            Secure = true,
             SameSite = SameSiteMode.Strict,
             Expires = DateTimeOffset.UtcNow.AddDays(7),
             Path = "/api/auth"
@@ -30,6 +34,7 @@ public class AuthController : BaseApiController
 
     [HttpPost("refresh")]
     [AllowAnonymous]
+    [EnableRateLimiting("AuthLimit")]
     public async Task<ActionResult<RefreshResponse>> Refresh()
     {
         var refreshToken = Request.Cookies["refreshToken"];

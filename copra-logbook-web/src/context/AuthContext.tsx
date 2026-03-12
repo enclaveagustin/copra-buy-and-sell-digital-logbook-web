@@ -15,7 +15,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => {
-    const raw = localStorage.getItem('auth');
+    const raw = sessionStorage.getItem('auth');
     return raw ? JSON.parse(raw) : null;
   });
 
@@ -26,7 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       fullName: data.fullName,
       role: data.role,
     };
-    localStorage.setItem('auth', JSON.stringify(authUser));
+    sessionStorage.setItem('auth', JSON.stringify(authUser));
     setUser(authUser);
   }, []);
 
@@ -36,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore
     }
-    localStorage.removeItem('auth');
+    sessionStorage.removeItem('auth');
     setUser(null);
   }, []);
 

@@ -333,7 +333,7 @@ export default function SellerProfilePage() {
         <Col xs={12} sm={6}>
           <Card className="stat-card-green">
             <Statistic
-              title="Total Sold"
+              title="Total Weight"
               value={profile.totalWeightSold}
               suffix="kg"
               prefix={<ShoppingCartOutlined className="icon-green" />}
@@ -344,7 +344,7 @@ export default function SellerProfilePage() {
         <Col xs={12} sm={6}>
           <Card className="stat-card-blue">
             <Statistic
-              title="Total Earned"
+              title="Total Revenue"
               value={profile.totalAmountEarned}
               prefix={<DollarOutlined className="icon-blue-primary" />}
               precision={2}
@@ -355,21 +355,22 @@ export default function SellerProfilePage() {
         <Col xs={12} sm={6}>
           <Card className="stat-card-amber">
             <Statistic
-              title="Total Borrowed"
-              value={profile.totalBorrowed}
+              title="Total C.A."
+              value={profile.outstandingBalance}
               prefix={<WalletOutlined className="icon-amber" />}
               precision={2}
+              valueStyle={{ color: profile.outstandingBalance > 0 ? '#ef4444' : '#10b981' }}
               formatter={(v) => `₱${Number(v).toLocaleString()}`}
             />
           </Card>
         </Col>
         <Col xs={12} sm={6}>
-          <Card className="card-rounded" style={{ borderLeft: profile.outstandingBalance > 0 ? '4px solid #ef4444' : '4px solid #10b981' }}>
+          <Card className="card-rounded" style={{ borderLeft: (profile.totalAmountEarned - profile.outstandingBalance) >= 0 ? '4px solid #10b981' : '4px solid #ef4444' }}>
             <Statistic
-              title="Outstanding Balance"
-              value={profile.outstandingBalance}
+              title="Net Payout"
+              value={profile.totalAmountEarned - profile.outstandingBalance}
               precision={2}
-              valueStyle={{ color: profile.outstandingBalance > 0 ? '#ef4444' : '#10b981' }}
+              valueStyle={{ color: (profile.totalAmountEarned - profile.outstandingBalance) >= 0 ? '#10b981' : '#ef4444' }}
               formatter={(v) => `₱${Number(v).toLocaleString()}`}
             />
           </Card>
@@ -421,13 +422,31 @@ export default function SellerProfilePage() {
               key: 'credits',
               label: `Credits/Loans (${profile.credits.length})`,
               children: (
-                <Table
-                  rowKey="id"
-                  columns={creditColumns}
-                  dataSource={profile.credits}
-                  pagination={{ pageSize: 10, showSizeChanger: true }}
-                  size="small"
-                />
+                <>
+                  <Table
+                    rowKey="id"
+                    columns={creditColumns}
+                    dataSource={profile.credits}
+                    pagination={{ pageSize: 10, showSizeChanger: true }}
+                    size="small"
+                    summary={() => {
+                      const totalDue = profile.credits.reduce((s, c) => s + c.totalWithInterest, 0);
+                      const totalBalance = profile.credits.reduce((s, c) => s + c.balanceRemaining, 0);
+                      const totalPaid = profile.credits.reduce((s, c) => s + c.totalPaid, 0);
+                      return (
+                        <Table.Summary fixed>
+                          <Table.Summary.Row style={{ background: '#fafafa', fontWeight: 'bold' }}>
+                            <Table.Summary.Cell index={0} colSpan={5} align="right">Totals:</Table.Summary.Cell>
+                            <Table.Summary.Cell index={5}>₱{totalDue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Table.Summary.Cell>
+                            <Table.Summary.Cell index={6}>₱{totalPaid.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Table.Summary.Cell>
+                            <Table.Summary.Cell index={7}><Text type={totalBalance > 0 ? 'danger' : 'success'} strong>₱{totalBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text></Table.Summary.Cell>
+                            <Table.Summary.Cell index={8} colSpan={3} />
+                          </Table.Summary.Row>
+                        </Table.Summary>
+                      );
+                    }}
+                  />
+                </>
               ),
             },
             ...(profile.type === 'Koprasero' && profile.members ? [{
@@ -600,7 +619,7 @@ export default function SellerProfilePage() {
             label: <span><EditOutlined /> Draw</span>,
             children: (
               <div>
-                <div style={{ border: '1px solid #d9d9d9', borderRadius: 8, marginBottom: 12, background: '#fff' }}>
+                <div className="signature-canvas-wrapper">
                   <SignatureCanvas
                     ref={sigCanvasRef}
                     penColor="black"

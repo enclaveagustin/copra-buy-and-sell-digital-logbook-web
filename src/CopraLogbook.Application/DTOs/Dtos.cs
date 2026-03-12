@@ -26,11 +26,13 @@ public record SellerProfileResponse(
 public record TransferMemberRequest(Guid MemberSellerId, Guid NewParentSellerId);
 
 // ──── Transaction ────
-public record CreateTransactionRequest(Guid SellerId, DateTime Date, decimal WeightKg, bool HasCredit, decimal? CreditAmount, string? Notes = null);
+public record SackEntry(int Sacks, decimal WeightKg);
+public record CreateTransactionRequest(Guid SellerId, DateTime Date, List<SackEntry> SackEntries, bool HasCredit, decimal? CreditAmount, string? Notes = null);
 public record UpdateTransactionRequest(DateTime Date, string? Notes);
 public record TransactionResponse(
     Guid Id, Guid SellerId, string SellerName, DateTime Date,
     decimal WeightKg, decimal PricePerKg, decimal TotalAmount,
+    int NumberOfSacks, decimal GrossWeightKg, decimal TareWeight, List<SackEntry>? SackEntries,
     bool HasCredit, string? SignaturePath, string? Notes, DateTime CreatedAt);
 
 // ──── Credit ────

@@ -84,7 +84,7 @@ Copra Buy-and-Sell Digital Logbook/
 
 ### Frontend
 
-- **AuthContext**: Access token in memory (never localStorage). Refresh token in HttpOnly cookie.
+- **AuthContext**: Access token in sessionStorage (cleared on tab close). Refresh token in HttpOnly + Secure + SameSite=Strict cookie.
 - **Axios interceptors**: Auto-attach Bearer token; on 401 → attempt refresh → retry.
 - **`unwrapPaged<T>()`**: Helper in `endpoints.ts` extracts `.items` from paginated API responses.
 - **Ant Design theme**: ConfigProvider with indigo (#6366f1) `colorPrimary`, Inter font.

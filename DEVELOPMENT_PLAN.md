@@ -1,10 +1,10 @@
 # Copra Buy-and-Sell Digital Logbook — Development Plan
 
 > **Prepared:** February 21, 2026  
-> **Last Updated:** February 22, 2026  
+> **Last Updated:** March 12, 2026  
 > **Stack:** .NET 10 / ASP.NET Core 10 Web API · React 19 + TypeScript 5.9 + Vite 8 · SQLite · JWT Auth  
 > **Deployment:** Local on-premises (small business)  
-> **Status:** ✅ Fully Implemented & Tested — 128 tests passing (72 unit + 39 integration + 17 frontend)
+> **Status:** ✅ Fully Implemented & Tested — 134 tests passing (78 unit + 39 integration + 17 frontend)
 
 ---
 
@@ -29,8 +29,8 @@
 A digital logbook system for a copra (dried coconut) trading business that replaces manual paper-based tracking. The system manages:
 
 - **Seller profiles** — registration and contact info
-- **Buy-and-sell transactions** — weight, price, total computation, digital signatures
-- **Credit management (Utang)** — automatic one-time 10% interest computation
+- **Buy-and-sell transactions** — sack-based weight entry with auto tare deduction, price calculation, digital signatures, and printable receipts
+- **Credit management (Utang/C.A.)** — tiered interest (0% grace ≤1mo, 10% months 2–8, 20% >8mo); standalone financing loans; payment tracking with running balance
 - **Payment tracking** — partial/full payments with running balance
 - **Inventory summaries** — daily, weekly, monthly purchase aggregation
 - **Price history** — track copra price per kg over time
@@ -121,7 +121,7 @@ Copra Buy-and-Sell Digital Logbook/
 
 - **JWT Bearer tokens** with short-lived access tokens (15 min) and refresh tokens (7 days)
 - Refresh tokens stored in **HttpOnly, Secure, SameSite=Strict** cookies
-- Access tokens stored in memory only (not localStorage) to prevent XSS theft
+- Access tokens stored in **sessionStorage** (cleared on tab close) — not localStorage
 - **Role-based authorization**: `Admin` and `Cashier`
   - Admin: full CRUD, user management, reports, price setting
   - Cashier: create transactions, record payments, view data
@@ -129,16 +129,17 @@ Copra Buy-and-Sell Digital Logbook/
 ### 3.2 Password Security
 
 - **BCrypt** hashing with work factor 12
-- Enforce minimum password length (6 chars) via FluentValidation
+- Enforce password complexity via FluentValidation: min 8 chars, requires uppercase + lowercase + digit + special character
 - Account lockout after 5 failed login attempts (15-minute lockout)
 
 ### 3.3 API Security
 
 - **Global exception handler middleware** — never leak stack traces or internal details
 - **FluentValidation** on all incoming requests — reject malformed data at the gate
-- **Rate limiting** via `Microsoft.AspNetCore.RateLimiting` — protect login endpoint (10 req/min)
-- **CORS** configured to allow only the frontend origin
-- **Anti-forgery** headers where applicable
+- **Rate limiting** via `Microsoft.AspNetCore.RateLimiting` — protect login and refresh endpoints (10 req/min per IP)
+- **Security headers** — X-Content-Type-Options: nosniff, X-Frame-Options: DENY, Referrer-Policy: strict-origin-when-cross-origin
+- **CORS** configured to allow only specific frontend origins (no wildcards)
+- **File upload limits** — 2MB for signatures, 5MB for profile pictures; extension whitelist enforced
 - **Input sanitization** — parameterized queries via EF Core (SQL injection safe by default)
 - All IDs use **GUID** (not sequential int) to prevent enumeration attacks
 
@@ -574,10 +575,10 @@ copra-logbook-web/
 - [x] 3 report types: Transactions, Credits, Inventory (with optional date range filtering)
 
 ### Phase 6 — Testing & Quality Assurance ✅ COMPLETE
-- [x] **Unit Tests** — 72 tests across 9 files (xUnit + Moq)
+- [x] **Unit Tests** — 78 tests across 10+ files (xUnit + Moq)
   - Domain entities: Seller, Transaction, Credit, Payment, PriceHistory
-  - DTOs & Validators: FluentValidation rules for all request types
-  - Services: SellerService, CreditService, PaymentService, PriceHistoryService, InventoryService
+  - DTOs & Validators: FluentValidation rules for all request types (incl. sack entries)
+  - Services: SellerService, CreditService, PaymentService, PriceHistoryService, InventoryService, TransactionService
 - [x] **Integration Tests** — 39 tests across 10 files (WebApplicationFactory + InMemory EF Core)
   - Auth: login, refresh, protected endpoints, invalid credentials
   - Sellers: full CRUD cycle
@@ -593,7 +594,7 @@ copra-logbook-web/
   - ProtectedRoute: auth redirects, role-based access
   - AuthContext: state management, login/logout, role checks
   - App: routing, auth-gated navigation
-- [x] **Total: 128 tests — all passing**
+- [x] **Total: 134 tests — all passing**
 - [x] TypeScript build: zero errors
 - [x] .NET build: zero errors, zero warnings
 
@@ -609,9 +610,11 @@ copra-logbook-web/
 | Token storage | Access in memory, refresh in HttpOnly cookie | Prevents XSS token theft |
 | IDs | GUIDs | Prevent enumeration attacks, safe in distributed scenarios |
 | Deletion | Soft delete | Audit trail, data recovery, referential integrity |
-| Interest computation | One-time 10%, stored in Credit record | Transparent, auditable, matches business rule |
+| Interest computation | Tiered: 0% grace (≤1mo), 10% (2–8mo), 20% (>8mo), stored in Credit record | Transparent, auditable, matches business rule |
 | Inventory totals | Computed on-the-fly via queries | Always accurate, no stale data |
 | Transaction TotalAmount | Stored (not computed) | Historical accuracy — price may change after transaction |
+| Weighing System | Sack-based entry with auto tare deduction | Matches physical process (sacks weighed individually) |
+| Net Payout | Computed: Total Revenue − Outstanding C.A. | Seller sees take-home amount at a glance |
 | PDF library | QuestPDF | Free MIT license, fluent C# API, no external dependencies |
 | Password hashing | BCrypt (work factor 12) | Industry standard, resistant to brute force |
 | Frontend UI | Ant Design | Rich component library, good table/form support, professional look |

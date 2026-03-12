@@ -5,12 +5,20 @@ using CopraLogbook.Domain.Enums;
 using CopraLogbook.Domain.Exceptions;
 using CopraLogbook.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace CopraLogbook.Infrastructure.Services;
 
 public class SellerService : ISellerService
 {
     private readonly AppDbContext _db;
+    private static readonly JsonSerializerOptions _jsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    private static List<SackEntry>? DeserializeSackWeights(string? json)
+    {
+        if (string.IsNullOrEmpty(json)) return null;
+        return JsonSerializer.Deserialize<List<SackEntry>>(json, _jsonOptions);
+    }
 
     public SellerService(AppDbContext db) => _db = db;
 
@@ -66,6 +74,7 @@ public class SellerService : ISellerService
             .Select(t => new TransactionResponse(
                 t.Id, t.SellerId, seller.FullName, t.Date,
                 t.WeightKg, t.PricePerKg, t.TotalAmount,
+                t.NumberOfSacks, t.GrossWeightKg, t.TareWeight, DeserializeSackWeights(t.SackWeights),
                 t.HasCredit, t.SignaturePath, t.Notes, t.CreatedAt))
             .ToList();
 

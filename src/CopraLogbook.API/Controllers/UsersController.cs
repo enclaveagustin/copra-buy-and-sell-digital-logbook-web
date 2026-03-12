@@ -52,6 +52,9 @@ public class UsersController : BaseApiController
         if (file == null || file.Length == 0)
             return BadRequest(new { detail = "No file provided." });
 
+        if (file.Length > 5 * 1024 * 1024) // 5MB limit
+            return BadRequest(new { detail = "File size exceeds 5MB limit." });
+
         var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (!allowedExtensions.Contains(ext))
@@ -75,7 +78,6 @@ public class UsersController : BaseApiController
     }
 
     [HttpGet("{id:guid}/profile-picture")]
-    [AllowAnonymous]
     public IActionResult GetProfilePicture(Guid id)
     {
         var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "profile-pictures");

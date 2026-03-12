@@ -12,6 +12,9 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
         builder.Property(t => t.WeightKg).HasColumnType("decimal(18,4)").IsRequired();
         builder.Property(t => t.PricePerKg).HasColumnType("decimal(18,2)").IsRequired();
         builder.Property(t => t.TotalAmount).HasColumnType("decimal(18,2)").IsRequired();
+        builder.Property(t => t.GrossWeightKg).HasColumnType("decimal(18,4)");
+        builder.Property(t => t.TareWeight).HasColumnType("decimal(18,4)");
+        builder.Property(t => t.SackWeights).HasMaxLength(4000);
         builder.Property(t => t.SignaturePath).HasMaxLength(500);
         builder.HasIndex(t => t.SellerId);
         builder.HasIndex(t => t.Date);

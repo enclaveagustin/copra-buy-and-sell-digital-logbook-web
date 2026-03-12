@@ -58,6 +58,9 @@ public class SellersController : BaseApiController
         if (file == null || file.Length == 0)
             return BadRequest(new { detail = "No file provided." });
 
+        if (file.Length > 2 * 1024 * 1024) // 2MB limit
+            return BadRequest(new { detail = "File size exceeds 2MB limit." });
+
         var allowedExtensions = new[] { ".jpg", ".jpeg", ".png" };
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (!allowedExtensions.Contains(ext))
@@ -86,6 +89,10 @@ public class SellersController : BaseApiController
         if (string.IsNullOrWhiteSpace(request.Base64Data))
             return BadRequest(new { detail = "No signature data provided." });
 
+        var bytes = Convert.FromBase64String(request.Base64Data);
+        if (bytes.Length > 2 * 1024 * 1024) // 2MB limit
+            return BadRequest(new { detail = "Signature data exceeds 2MB limit." });
+
         var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "seller-signatures");
         Directory.CreateDirectory(uploadPath);
 
@@ -96,7 +103,6 @@ public class SellersController : BaseApiController
         foreach (var existing in Directory.GetFiles(uploadPath, $"{id}.*"))
             System.IO.File.Delete(existing);
 
-        var bytes = Convert.FromBase64String(request.Base64Data);
         await System.IO.File.WriteAllBytesAsync(filePath, bytes);
 
         var result = await _sellerService.UploadSignatureAsync(id, fileName);
@@ -104,7 +110,6 @@ public class SellersController : BaseApiController
     }
 
     [HttpGet("{id:guid}/signature")]
-    [AllowAnonymous]
     public IActionResult GetSignature(Guid id)
     {
         var uploadPath = Path.Combine(Directory.GetCurrentDirectory(), "seller-signatures");

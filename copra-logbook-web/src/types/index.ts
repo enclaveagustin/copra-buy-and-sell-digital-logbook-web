@@ -82,6 +82,11 @@ export interface TransferMemberRequest {
 }
 
 // ─── Transaction ────────────────────────────────────────
+export interface SackEntry {
+  sacks: number;
+  weightKg: number;
+}
+
 export interface Transaction {
   id: string;
   sellerId: string;
@@ -90,6 +95,10 @@ export interface Transaction {
   weightKg: number;
   pricePerKg: number;
   totalAmount: number;
+  numberOfSacks: number;
+  grossWeightKg: number;
+  tareWeight: number;
+  sackEntries: SackEntry[] | null;
   signaturePath: string | null;
   hasCredit: boolean;
   notes: string | null;
@@ -99,7 +108,7 @@ export interface Transaction {
 export interface CreateTransactionRequest {
   sellerId: string;
   date: string;
-  weightKg: number;
+  sackEntries: SackEntry[];
   hasCredit: boolean;
   creditAmount?: number;
   notes?: string;

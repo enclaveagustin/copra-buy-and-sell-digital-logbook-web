@@ -51,6 +51,8 @@ public class TransactionsController : BaseApiController
     public async Task<IActionResult> UploadSignatureBase64(Guid id, [FromBody] SignatureBase64Request request)
     {
         var bytes = Convert.FromBase64String(request.Base64Data);
+        if (bytes.Length > 2 * 1024 * 1024) // 2MB limit
+            return BadRequest(new { message = "Signature data exceeds 2MB limit." });
         using var stream = new MemoryStream(bytes);
         var path = await _transactionService.SaveSignatureAsync(id, stream, $"{id}.png");
         return Ok(new { signaturePath = path });

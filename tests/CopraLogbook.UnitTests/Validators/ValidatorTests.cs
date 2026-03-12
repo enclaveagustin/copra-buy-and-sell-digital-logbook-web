@@ -98,32 +98,34 @@ public class CreateTransactionRequestValidatorTests
 {
     private readonly CreateTransactionRequestValidator _validator = new();
 
+    private static List<SackEntry> ValidSackEntries() => [new(4, 100m)];
+
     [Fact]
     public void Valid_Transaction_ShouldPass()
     {
-        var result = _validator.Validate(new CreateTransactionRequest(Guid.NewGuid(), DateTime.UtcNow, 100m, false, null));
+        var result = _validator.Validate(new CreateTransactionRequest(Guid.NewGuid(), DateTime.UtcNow, ValidSackEntries(), false, null));
         Assert.True(result.IsValid);
     }
 
     [Fact]
-    public void Zero_Weight_ShouldFail()
+    public void Empty_SackEntries_ShouldFail()
     {
-        var result = _validator.Validate(new CreateTransactionRequest(Guid.NewGuid(), DateTime.UtcNow, 0m, false, null));
+        var result = _validator.Validate(new CreateTransactionRequest(Guid.NewGuid(), DateTime.UtcNow, [], false, null));
         Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, e => e.PropertyName == "WeightKg");
+        Assert.Contains(result.Errors, e => e.PropertyName == "SackEntries");
     }
 
     [Fact]
-    public void Negative_Weight_ShouldFail()
+    public void SackEntry_ZeroWeight_ShouldFail()
     {
-        var result = _validator.Validate(new CreateTransactionRequest(Guid.NewGuid(), DateTime.UtcNow, -10m, false, null));
+        var result = _validator.Validate(new CreateTransactionRequest(Guid.NewGuid(), DateTime.UtcNow, [new(1, 0m)], false, null));
         Assert.False(result.IsValid);
     }
 
     [Fact]
     public void HasCredit_WithZeroCreditAmount_ShouldFail()
     {
-        var result = _validator.Validate(new CreateTransactionRequest(Guid.NewGuid(), DateTime.UtcNow, 100m, true, 0m));
+        var result = _validator.Validate(new CreateTransactionRequest(Guid.NewGuid(), DateTime.UtcNow, ValidSackEntries(), true, 0m));
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.PropertyName == "CreditAmount");
     }
@@ -131,7 +133,7 @@ public class CreateTransactionRequestValidatorTests
     [Fact]
     public void HasCredit_WithValidCreditAmount_ShouldPass()
     {
-        var result = _validator.Validate(new CreateTransactionRequest(Guid.NewGuid(), DateTime.UtcNow, 100m, true, 500m));
+        var result = _validator.Validate(new CreateTransactionRequest(Guid.NewGuid(), DateTime.UtcNow, ValidSackEntries(), true, 500m));
         Assert.True(result.IsValid);
     }
 }

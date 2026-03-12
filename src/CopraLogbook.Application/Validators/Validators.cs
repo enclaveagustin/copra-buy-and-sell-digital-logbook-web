@@ -17,7 +17,11 @@ public class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
     public CreateUserRequestValidator()
     {
         RuleFor(x => x.Username).NotEmpty().MaximumLength(50);
-        RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(128);
+        RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(128)
+            .Matches(@"[A-Z]").WithMessage("Password must contain at least one uppercase letter.")
+            .Matches(@"[a-z]").WithMessage("Password must contain at least one lowercase letter.")
+            .Matches(@"[0-9]").WithMessage("Password must contain at least one digit.")
+            .Matches(@"[^a-zA-Z0-9]").WithMessage("Password must contain at least one special character.");
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Role).NotEmpty().Must(r => r == "Admin" || r == "Cashier")
             .WithMessage("Role must be 'Admin' or 'Cashier'.");
@@ -56,7 +60,12 @@ public class CreateTransactionRequestValidator : AbstractValidator<CreateTransac
     {
         RuleFor(x => x.SellerId).NotEmpty();
         RuleFor(x => x.Date).NotEmpty();
-        RuleFor(x => x.WeightKg).GreaterThan(0).WithMessage("Weight must be greater than 0.");
+        RuleFor(x => x.SackEntries).NotEmpty().WithMessage("At least one sack entry is required.");
+        RuleForEach(x => x.SackEntries).ChildRules(entry =>
+        {
+            entry.RuleFor(e => e.Sacks).GreaterThan(0).WithMessage("Number of sacks must be greater than 0.");
+            entry.RuleFor(e => e.WeightKg).GreaterThan(0).WithMessage("Weight must be greater than 0.");
+        });
         RuleFor(x => x.CreditAmount)
             .GreaterThan(0).When(x => x.HasCredit)
             .WithMessage("Credit amount must be greater than 0 when HasCredit is true.");

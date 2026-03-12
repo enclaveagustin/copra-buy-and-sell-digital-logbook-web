@@ -291,6 +291,9 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
                     b.Property<DateTime>("Date")
                         .HasColumnType("TEXT");
 
+                    b.Property<decimal>("GrossWeightKg")
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<bool>("HasCredit")
                         .HasColumnType("INTEGER");
 
@@ -300,8 +303,15 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("NumberOfSacks")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("PricePerKg")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("SackWeights")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
 
                     b.Property<Guid>("SellerId")
                         .HasColumnType("TEXT");
@@ -309,6 +319,9 @@ namespace CopraLogbook.Infrastructure.Data.Migrations
                     b.Property<string>("SignaturePath")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
+
+                    b.Property<decimal>("TareWeight")
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("TotalAmount")
                         .HasColumnType("decimal(18,2)");

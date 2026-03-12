@@ -50,7 +50,7 @@ public class PaymentsApiTests : IClassFixture<TestWebApplicationFactory>
         {
             sellerId,
             date = "2026-03-01",
-            weightKg = 100,
+            sackEntries = new[] { new { sacks = 4, weightKg = 100.0 } },
             hasCredit = true,
             creditAmount = 1000
         });

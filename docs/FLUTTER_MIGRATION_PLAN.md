@@ -3,7 +3,7 @@
 > **Project:** Copra Buy-and-Sell Digital Logbook  
 > **Target:** Flutter tablet app (Android/iPad) with online synchronization  
 > **Source:** React 19 + .NET 10 Web API (current)  
-> **Date:** March 8, 2026  
+> **Date:** March 12, 2026  
 
 ---
 
@@ -329,13 +329,22 @@ class Transaction {
   final String sellerId;
   final String sellerName;
   final DateTime date;
-  final double weightKg;
+  final double weightKg;          // Net weight
   final double pricePerKg;
   final double totalAmount;
   final bool hasCredit;
   final String? signaturePath;
   final String? notes;
+  final int numberOfSacks;
+  final double grossWeightKg;
+  final double tareWeight;
+  final List<SackEntry>? sackEntries;
   final DateTime createdAt;
+}
+
+class SackEntry {
+  final int sacks;
+  final double weightKg;
 }
 ```
 
@@ -449,7 +458,7 @@ class AuthUser { final String accessToken; final String fullName; final String r
 ```dart
 class CreateSellerRequest { ... }      // fullName, address?, contactNumber?, type?, logbookPageNumber?, areaName?, parentSellerId?
 class UpdateSellerRequest { ... }      // fullName, address?, contactNumber?, type, logbookPageNumber?, areaName?, parentSellerId?
-class CreateTransactionRequest { ... } // sellerId, date, weightKg, hasCredit, creditAmount?, notes?
+class CreateTransactionRequest { ... } // sellerId, date, sackEntries[{sacks, weightKg}], hasCredit, creditAmount?, notes?
 class UpdateTransactionRequest { ... } // date, notes?
 class CreateCreditRequest { ... }      // sellerId, transactionId?, dateIssued, amountBorrowed, remarks?, isFinancing?
 class CreateFinancingRequest { ... }   // sellerId, dateIssued, amountBorrowed, remarks?
@@ -613,18 +622,18 @@ class PagedResponse<T> {
 | Feature | React (Current) | Flutter (Target) |
 |---------|----------------|-------------------|
 | Profile header card | Card + Row/Col | Card + Row |
-| 4 stat cards | Statistic cards | Custom StatCard |
+| 4 stat cards | Total Weight, Total Revenue, Total C.A., Net Payout | Custom StatCard |
 | Contact info descriptions | Ant Design Descriptions | ListTile / custom layout |
 | 3 tabs (Purchases, Credits, Members) | Ant Design Tabs | TabBar + TabBarView |
 | Purchases table | Ant Design Table | DataTable |
-| Credits table with actions | Table + Pay/Edit buttons | DataTable + IconButton |
+| Credits table with totals row | Table + summary (Total Due, Total Paid, Total Balance) + Pay/Edit buttons | DataTable + summary row + buttons |
 | Members table (Koprasero only) | Table + View/Transfer | DataTable + buttons |
 | Add financing modal | Modal + Form | AlertDialog + Form |
-| Payment modal | Modal + Form + history | AlertDialog + Form + ListView |
+| Payment modal (full/partial) | Modal + Form + history + Pay Full button | AlertDialog + Form + ListView |
 | Edit credit modal | Modal + Form | AlertDialog + Form |
 | E-signature modal (draw + upload) | react-signature-canvas + Upload | hand_signature + image_picker |
 | Transfer member modal | Modal + Select | AlertDialog + Dropdown |
-| **Lines:** | 708 → ~850 |
+| **Lines:** | ~720 → ~870 |
 
 ### Screen 5: Purchases (Transactions) Screen
 | Feature | React (Current) | Flutter (Target) |
@@ -633,14 +642,16 @@ class PagedResponse<T> {
 | Date range filter | RangePicker | DateRangePickerDialog |
 | Search bar | Input | TextField |
 | Paginated table | Ant Design Table | PaginatedDataTable |
-| New purchase modal | Modal + Form (seller select, date, weight, credit fields) | AlertDialog + Form |
+| New purchase modal | Modal + Form (seller select, date, dynamic sack rows, credit fields) | AlertDialog + Form |
+| Sack-based weight entry | Dynamic sack rows (sacks × weight), live computation | ListView.builder + Form |
+| Auto tare deduction | 0.3 kg/sack (multi), 0.5 kg (single) | Computed in real-time |
 | Auto-create seller inline | Select dropdownRender | Autocomplete with "Add new" option |
 | Edit purchase modal | Modal + Form (date, notes) | AlertDialog + Form |
 | E-signature capture | react-signature-canvas | hand_signature |
-| Receipt modal | Styled descriptions | Custom receipt card |
+| Print receipt (with C.A. & net payout) | window.open with styled HTML | Custom receipt widget + printing |
 | Delete confirmation | Modal.confirm | AlertDialog |
 | CSV export | Client-side blob | CSV string + share/save |
-| **Lines:** | 546 → ~650 |
+| **Lines:** | ~780 → ~900 |
 
 ### Screen 6: Credits/Utang Screen
 | Feature | React (Current) | Flutter (Target) |
@@ -905,7 +916,7 @@ class TransactionRepository implements ITransactionRepository {
 ### Differences from Web
 | Aspect | Web (Current) | Flutter (Target) |
 |--------|---------------|-------------------|
-| Access token storage | In-memory (React context) | flutter_secure_storage |
+| Access token storage | sessionStorage (cleared on tab close) | flutter_secure_storage |
 | Refresh token storage | HttpOnly cookie | flutter_secure_storage |
 | Token attachment | Axios interceptor | Dio interceptor |
 | Auto-refresh | On 401 → retry | On 401 → retry |
@@ -1306,9 +1317,11 @@ const String apiBaseUrl = 'https://your-domain.com/api';
 - Cashier: `cashier` / `Cashier@123`
 
 ### Key Business Rules to Preserve
-1. Transaction pricing: Uses latest effective PricePerKg. `TotalAmount = WeightKg × PricePerKg`
-2. Credit interest: Grace period ≤1 month (0%), months 2–8 (10%), >8 months (20%)
-3. Payment: Reduces balance, auto-updates status (Unpaid → Partial → Paid), no overpayment
-4. Soft delete: All entities use `IsDeleted` flag
-5. GUIDs for all IDs: Generated client-side when offline (`uuid` package)
-6. Date format: MM/DD/YY throughout the app
+1. Transaction pricing: Uses latest effective PricePerKg. `TotalAmount = NetWeight × PricePerKg`
+2. Sack weighing: Tare = 0.3 kg/sack (multi-sack) or 0.5 kg (single). `NetWeight = GrossWeight − Tare`
+3. Credit interest: Grace period ≤1 month (0%), months 2–8 (10%), >8 months (20%)
+4. Payment: Reduces balance, auto-updates status (Unpaid → Partial → Paid), no overpayment
+5. Net Payout: `TotalRevenue − OutstandingCA` displayed on seller profile and receipts
+6. Soft delete: All entities use `IsDeleted` flag
+7. GUIDs for all IDs: Generated client-side when offline (`uuid` package)
+8. Date format: MM/DD/YY throughout the app

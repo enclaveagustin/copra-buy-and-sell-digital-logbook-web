@@ -5,6 +5,7 @@ using CopraLogbook.Domain.Exceptions;
 using CopraLogbook.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using System.Text.Json;
 
 namespace CopraLogbook.Infrastructure.Services;
 
@@ -23,6 +24,23 @@ public class TransactionService : ITransactionService
         _creditService = creditService;
         _config = config;
     }
+
+    private static readonly JsonSerializerOptions _jsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    private static List<SackEntry>? DeserializeSackWeights(string? json)
+    {
+        if (string.IsNullOrEmpty(json)) return null;
+        return JsonSerializer.Deserialize<List<SackEntry>>(json, _jsonOptions);
+    }
+
+    private static TransactionResponse ToResponse(Transaction t, string sellerName) =>
+        new(t.Id, t.SellerId, sellerName, t.Date,
+            t.WeightKg, t.PricePerKg, t.TotalAmount,
+            t.NumberOfSacks, t.GrossWeightKg, t.TareWeight, DeserializeSackWeights(t.SackWeights),
+            t.HasCredit, t.SignaturePath, t.Notes, t.CreatedAt);
 
     public async Task<PagedResponse<TransactionResponse>> GetAllAsync(
         PagedRequest request, Guid? sellerId = null, DateTime? fromDate = null, DateTime? toDate = null)
@@ -44,13 +62,11 @@ public class TransactionService : ITransactionService
             .ThenByDescending(t => t.CreatedAt)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
-            .Select(t => new TransactionResponse(
-                t.Id, t.SellerId, t.Seller!.FullName, t.Date,
-                t.WeightKg, t.PricePerKg, t.TotalAmount,
-                t.HasCredit, t.SignaturePath, t.Notes, t.CreatedAt))
             .ToListAsync();
 
-        return new PagedResponse<TransactionResponse>(items, total, request.Page, request.PageSize);
+        var responses = items.Select(t => ToResponse(t, t.Seller!.FullName)).ToList();
+
+        return new PagedResponse<TransactionResponse>(responses, total, request.Page, request.PageSize);
     }
 
     public async Task<TransactionResponse> GetByIdAsync(Guid id)
@@ -59,10 +75,7 @@ public class TransactionService : ITransactionService
             .FirstOrDefaultAsync(t => t.Id == id)
             ?? throw new EntityNotFoundException("Transaction", id);
 
-        return new TransactionResponse(
-            t.Id, t.SellerId, t.Seller!.FullName, t.Date,
-            t.WeightKg, t.PricePerKg, t.TotalAmount,
-            t.HasCredit, t.SignaturePath, t.Notes, t.CreatedAt);
+        return ToResponse(t, t.Seller!.FullName);
     }
 
     public async Task<TransactionResponse> CreateAsync(CreateTransactionRequest request, Guid userId)
@@ -71,19 +84,40 @@ public class TransactionService : ITransactionService
         var seller = await _db.Sellers.FindAsync(request.SellerId)
             ?? throw new EntityNotFoundException("Seller", request.SellerId);
 
+        if (request.SackEntries == null || request.SackEntries.Count == 0)
+            throw new BusinessRuleException("At least one sack entry is required.");
+
         // Get current price
         var currentPrice = await _priceService.GetCurrentPriceAsync()
             ?? throw new BusinessRuleException("No price set. Please set a price before creating transactions.");
 
-        var totalAmount = Math.Round(request.WeightKg * currentPrice.PricePerKg, 2);
+        // Compute sack-based weights
+        var numberOfSacks = request.SackEntries.Sum(e => e.Sacks);
+        var grossWeightKg = request.SackEntries.Sum(e => e.WeightKg);
+
+        // Tare deduction: >1 sack = sacks × 0.3; 1 sack = 0.5
+        decimal tareWeight = numberOfSacks > 1
+            ? Math.Round(numberOfSacks * 0.3m, 2)
+            : 0.5m;
+
+        var netWeightKg = grossWeightKg - tareWeight;
+        if (netWeightKg <= 0)
+            throw new BusinessRuleException("Net weight after tare deduction must be greater than 0.");
+
+        var totalAmount = Math.Round(netWeightKg * currentPrice.PricePerKg, 2);
+        var sackWeightsJson = JsonSerializer.Serialize(request.SackEntries, _jsonOptions);
 
         var transaction = new Transaction
         {
             SellerId = request.SellerId,
             Date = request.Date,
-            WeightKg = request.WeightKg,
+            WeightKg = netWeightKg,
             PricePerKg = currentPrice.PricePerKg,
             TotalAmount = totalAmount,
+            NumberOfSacks = numberOfSacks,
+            GrossWeightKg = grossWeightKg,
+            TareWeight = tareWeight,
+            SackWeights = sackWeightsJson,
             HasCredit = request.HasCredit,
             Notes = request.Notes,
             CreatedBy = userId
@@ -106,10 +140,7 @@ public class TransactionService : ITransactionService
             await _db.SaveChangesAsync();
         }
 
-        return new TransactionResponse(
-            transaction.Id, transaction.SellerId, seller.FullName, transaction.Date,
-            transaction.WeightKg, transaction.PricePerKg, transaction.TotalAmount,
-            transaction.HasCredit, transaction.SignaturePath, transaction.Notes, transaction.CreatedAt);
+        return ToResponse(transaction, seller.FullName);
     }
 
     public async Task<TransactionResponse> UpdateAsync(Guid id, UpdateTransactionRequest request)
@@ -122,10 +153,7 @@ public class TransactionService : ITransactionService
         t.Notes = request.Notes;
         await _db.SaveChangesAsync();
 
-        return new TransactionResponse(
-            t.Id, t.SellerId, t.Seller!.FullName, t.Date,
-            t.WeightKg, t.PricePerKg, t.TotalAmount,
-            t.HasCredit, t.SignaturePath, t.Notes, t.CreatedAt);
+        return ToResponse(t, t.Seller!.FullName);
     }
 
     public async Task DeleteAsync(Guid id)

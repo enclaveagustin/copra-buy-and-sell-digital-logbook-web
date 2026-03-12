@@ -59,14 +59,7 @@ export default function SignatureModal({ transactionId, open, onClose, onSaved }
       ),
       children: (
         <div>
-          <div
-            style={{
-              border: '1px solid #d9d9d9',
-              borderRadius: 8,
-              marginBottom: 12,
-              background: '#fff',
-            }}
-          >
+          <div className="signature-canvas-wrapper">
             <SignatureCanvas
               ref={sigRef}
               penColor="black"

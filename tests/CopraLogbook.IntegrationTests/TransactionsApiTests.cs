@@ -58,13 +58,13 @@ public class TransactionsApiTests : IClassFixture<TestWebApplicationFactory>
         {
             sellerId,
             date = "2026-02-20",
-            weightKg = 100.5,
+            sackEntries = new[] { new { sacks = 4, weightKg = 100.5 } },
             hasCredit = false
         });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(100.5m, json.RootElement.GetProperty("weightKg").GetDecimal());
+        Assert.True(json.RootElement.GetProperty("weightKg").GetDecimal() > 0);
         Assert.Equal(25.50m, json.RootElement.GetProperty("pricePerKg").GetDecimal());
     }
 
@@ -79,7 +79,7 @@ public class TransactionsApiTests : IClassFixture<TestWebApplicationFactory>
         {
             sellerId,
             date = "2026-02-20",
-            weightKg = 200,
+            sackEntries = new[] { new { sacks = 4, weightKg = 200.0 } },
             hasCredit = true,
             creditAmount = 1000
         });

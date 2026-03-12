@@ -12,9 +12,9 @@ vi.mock('../../services/endpoints', () => ({
   },
 }));
 
-// Helper to set up auth state in localStorage
+// Helper to set up auth state in sessionStorage
 function setAuth(role: 'Admin' | 'Cashier') {
-  localStorage.setItem(
+  sessionStorage.setItem(
     'auth',
     JSON.stringify({ accessToken: 'test-token', fullName: 'Test', role }),
   );
@@ -43,7 +43,7 @@ function renderProtected(adminOnly = false) {
 
 describe('ProtectedRoute', () => {
   beforeEach(() => {
-    localStorage.clear();
+    sessionStorage.clear();
     vi.restoreAllMocks();
   });
 

@@ -90,4 +90,25 @@ body {
   animation: fadeIn 0.3s ease;
 }
 
+/* Transaction page utility classes */
+.sack-weights-section {
+  margin-bottom: 16px;
+}
+
+.sack-total-preview {
+  text-align: center;
+}
+
+.sack-details-readonly {
+  font-family: monospace;
+  font-size: 13px;
+}
+
+.signature-canvas-wrapper {
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  background: #fff;
+}
+
 

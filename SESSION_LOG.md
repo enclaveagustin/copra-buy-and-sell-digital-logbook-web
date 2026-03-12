@@ -187,7 +187,7 @@ GET /api/reports/{type}?format={pdf|xlsx}&from={date}&to={date}
 |------|-------|---------------|
 | `src/pages/Login/LoginPage.test.tsx` | 4 | Form renders, Sign In button, password type=password, coconut emoji logo |
 | `src/components/Auth/ProtectedRoute.test.tsx` | 4 | Redirect to /login when unauthenticated, render children when authenticated, admin access to adminOnly, cashier redirect from adminOnly |
-| `src/context/AuthContext.test.tsx` | 6 | Null user default, hydrate from localStorage, login stores user, logout clears state, throws outside provider, isAdmin role check |
+| `src/context/AuthContext.test.tsx` | 6 | Null user default, hydrate from sessionStorage, login stores user, logout clears state, throws outside provider, isAdmin role check |
 | `src/App.test.tsx` | 3 | Login page at /login, redirect unauthenticated to /login, render dashboard when authenticated |
 
 ### Issues Encountered & Resolved
