@@ -45,7 +45,7 @@ function computeSackTotals(rows: SackRow[], price: number | null) {
   const valid = rows.filter(r => r.sacks && r.sacks > 0 && r.weightKg && r.weightKg > 0);
   const totalSacks = valid.reduce((s, r) => s + (r.sacks ?? 0), 0);
   const grossWeight = valid.reduce((s, r) => s + (r.weightKg ?? 0), 0);
-  const tareWeight = totalSacks > 1 ? Math.round(totalSacks * 0.3 * 100) / 100 : totalSacks === 1 ? 0.5 : 0;
+  const tareWeight = totalSacks > 1 ? Math.round(totalSacks * 0.3) : totalSacks === 1 ? 0.5 : 0;
   const netWeight = Math.round((grossWeight - tareWeight) * 100) / 100;
   const totalAmount = price && netWeight > 0 ? Math.round(netWeight * price * 100) / 100 : 0;
   return { totalSacks, grossWeight, tareWeight, netWeight, totalAmount };
@@ -68,6 +68,7 @@ export default function TransactionsPage() {
   const [sackRows, setSackRows] = useState<SackRow[]>([{ sacks: null, weightKg: null }]);
   const [form] = Form.useForm();
   const [editForm] = Form.useForm();
+  const [selectedSellerBalance, setSelectedSellerBalance] = useState<number | null>(null);
 
   const fetchSellers = useCallback(async () => {
     try {
@@ -99,6 +100,7 @@ export default function TransactionsPage() {
     setHasCredit(false);
     setNewSellerName('');
     setSackRows([{ sacks: null, weightKg: null }]);
+    setSelectedSellerBalance(null);
     setModalOpen(true);
   };
 
@@ -116,7 +118,10 @@ export default function TransactionsPage() {
     }
   };
 
-  const addSackRow = () => setSackRows(prev => [...prev, { sacks: null, weightKg: null }]);
+  const addSackRow = () => setSackRows(prev => {
+    const lastWeight = [...prev].reverse().find(r => r.weightKg && r.weightKg > 0)?.weightKg ?? null;
+    return [...prev, { sacks: null, weightKg: lastWeight }];
+  });
   const removeSackRow = (idx: number) => setSackRows(prev => prev.filter((_, i) => i !== idx));
   const updateSackRow = (idx: number, field: keyof SackRow, value: number | null) => {
     setSackRows(prev => prev.map((r, i) => i === idx ? { ...r, [field]: value } : r));
@@ -198,16 +203,12 @@ export default function TransactionsPage() {
   };
 
   const printReceipt = async (txn: Transaction) => {
-    // Fetch seller profile for C.A. and total sales data
-    let sellerTotalSales = 0;
+    // Fetch seller profile for C.A. data
     let sellerOutstandingCA = 0;
     try {
       const profile = await sellersApi.getProfile(txn.sellerId);
-      sellerTotalSales = profile.totalAmountEarned;
       sellerOutstandingCA = profile.outstandingBalance;
     } catch { /* proceed without seller data */ }
-
-    const netPayout = sellerTotalSales - sellerOutstandingCA;
 
     const printWindow = window.open('', '_blank', 'width=500,height=700');
     if (!printWindow) {
@@ -312,21 +313,12 @@ export default function TransactionsPage() {
         ${txn.hasCredit ? '<div style="text-align:center;color:#dc2626;font-weight:bold;margin-bottom:8px;">* C.A. / Utang Deducted *</div>' : ''}
         ${txn.notes ? `<div class="calc-row"><span class="calc-label">Notes:</span><span class="calc-value">${txn.notes}</span></div>` : ''}
 
-        ${sellerTotalSales > 0 || sellerOutstandingCA > 0 ? `
+        ${sellerOutstandingCA > 0 ? `
           <div class="divider"></div>
           <div class="section">
             <div class="calc-row">
-              <span class="calc-label">Total Sales:</span>
-              <span class="calc-value">₱${sellerTotalSales.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
-            </div>
-            <div class="calc-row">
               <span class="calc-label">C.A. Balance:</span>
-              <span class="calc-value deduction">${sellerOutstandingCA > 0 ? '−' : ''}₱${sellerOutstandingCA.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
-            </div>
-            <div class="divider-light"></div>
-            <div class="calc-row">
-              <span class="calc-label">Net Payout:</span>
-              <span class="calc-value ${netPayout >= 0 ? 'payout' : 'deduction'}">₱${netPayout.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+              <span class="calc-value deduction">−₱${sellerOutstandingCA.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
             </div>
           </div>
         ` : ''}
@@ -577,6 +569,10 @@ export default function TransactionsPage() {
               optionFilterProp="label"
               options={sellers.map((s) => ({ value: s.id, label: s.fullName }))}
               style={{ borderRadius: 8 }}
+              onChange={(sellerId: string) => {
+                setSelectedSellerBalance(null);
+                sellersApi.getProfile(sellerId).then(p => setSelectedSellerBalance(p.outstandingBalance)).catch(() => {});
+              }}
               dropdownRender={(menu) => (
                 <>
                   {menu}
@@ -649,9 +645,28 @@ export default function TransactionsPage() {
                 </Col>
               </Row>
             ))}
-            <Button type="dashed" onClick={addSackRow} icon={<PlusOutlined />} style={{ width: '100%', marginTop: 4 }}>
-              Add Row
-            </Button>
+            <Space style={{ width: '100%', marginTop: 4 }}>
+              <Button type="dashed" onClick={addSackRow} icon={<PlusOutlined />} style={{ flex: 1 }}>
+                Add Row
+              </Button>
+              {sackRows.length > 1 && sackRows.some(r => r.weightKg && r.weightKg > 0) && (
+                <Tooltip title="Copy first row's weight to all empty weight fields">
+                  <Button
+                    onClick={() => {
+                      const refWeight = sackRows.find(r => r.weightKg && r.weightKg > 0)?.weightKg ?? null;
+                      if (refWeight) {
+                        setSackRows(prev => prev.map(r => ({
+                          ...r,
+                          weightKg: r.weightKg ?? refWeight,
+                        })));
+                      }
+                    }}
+                  >
+                    Fill Weights
+                  </Button>
+                </Tooltip>
+              )}
+            </Space>
           </div>
 
           {/* Computation Summary */}
@@ -696,13 +711,22 @@ export default function TransactionsPage() {
           </Form.Item>
 
           {hasCredit && (
-            <Form.Item
-              name="creditAmount"
-              label="Credit Amount (₱)"
-              rules={[{ required: true, message: 'Enter credit amount' }]}
-            >
-              <InputNumber min={0.01} precision={2} style={{ width: '100%', borderRadius: 8 }} placeholder="Amount to borrow" />
-            </Form.Item>
+            <>
+              {selectedSellerBalance !== null && selectedSellerBalance > 0 && (
+                <Card size="small" style={{ marginBottom: 12, background: '#fef2f2', borderColor: '#fecaca' }}>
+                  <Text type="danger" strong>
+                    Existing C.A. Balance: ₱{selectedSellerBalance.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                  </Text>
+                </Card>
+              )}
+              <Form.Item
+                name="creditAmount"
+                label="Credit Amount (₱)"
+                rules={[{ required: true, message: 'Enter credit amount' }]}
+              >
+                <InputNumber min={0.01} precision={2} style={{ width: '100%', borderRadius: 8 }} placeholder="Amount to borrow" />
+              </Form.Item>
+            </>
           )}
 
           <Form.Item name="notes" label="Notes (optional)">

@@ -97,7 +97,7 @@ public class TransactionService : ITransactionService
 
         // Tare deduction: >1 sack = sacks × 0.3; 1 sack = 0.5
         decimal tareWeight = numberOfSacks > 1
-            ? Math.Round(numberOfSacks * 0.3m, 2)
+            ? Math.Round(numberOfSacks * 0.3m, 0, MidpointRounding.AwayFromZero)
             : 0.5m;
 
         var netWeightKg = grossWeightKg - tareWeight;

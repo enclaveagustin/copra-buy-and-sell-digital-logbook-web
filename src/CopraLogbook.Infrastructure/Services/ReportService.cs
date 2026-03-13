@@ -273,6 +273,25 @@ public class ReportService : IReportService
                             };
                             table.Cell().Background(bg).Padding(3).Text(c.Status.ToString()).FontColor(statusColor).Bold();
                         }
+
+                        // Totals footer row
+                        var footerBg = Colors.Amber.Lighten4;
+                        var footerStyle = TextStyle.Default.FontSize(8).Bold();
+                        var totalBorrowedSum = credits.Sum(c => c.AmountBorrowed);
+                        var totalInterestSum = credits.Sum(c => c.InterestAmount);
+                        var totalDueSum = credits.Sum(c => c.TotalWithInterest);
+                        var totalPaidSum = credits.Sum(c => c.Payments.Sum(p => p.AmountPaid));
+                        var totalBalanceSum = totalDueSum - totalPaidSum;
+
+                        table.Cell().Background(footerBg).Padding(3).Text("").Style(footerStyle);
+                        table.Cell().Background(footerBg).Padding(3).Text("").Style(footerStyle);
+                        table.Cell().Background(footerBg).Padding(3).Text("TOTAL").Style(footerStyle);
+                        table.Cell().Background(footerBg).Padding(3).AlignRight().Text($"₱{totalBorrowedSum:N2}").Style(footerStyle);
+                        table.Cell().Background(footerBg).Padding(3).AlignRight().Text($"₱{totalInterestSum:N2}").Style(footerStyle);
+                        table.Cell().Background(footerBg).Padding(3).AlignRight().Text($"₱{totalDueSum:N2}").Style(footerStyle);
+                        table.Cell().Background(footerBg).Padding(3).AlignRight().Text($"₱{totalPaidSum:N2}").Style(footerStyle);
+                        table.Cell().Background(footerBg).Padding(3).AlignRight().Text($"₱{totalBalanceSum:N2}").Style(footerStyle).FontColor(Colors.Red.Medium);
+                        table.Cell().Background(footerBg).Padding(3).Text("").Style(footerStyle);
                     });
                 });
 
