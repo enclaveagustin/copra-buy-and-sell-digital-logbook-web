@@ -121,10 +121,10 @@ export default function TransactionsPage() {
   };
 
   const addSackRow = () => setSackRows(prev => {
-    const lastRow = [...prev].reverse().find(r => (r.sacks && r.sacks > 0) || (r.weightKg && r.weightKg > 0));
+    const lastRow = [...prev].reverse().find(r => r.sacks && r.sacks > 0);
     return [...prev, {
       sacks: lastRow?.sacks ?? null,
-      weightKg: lastRow?.weightKg ?? null,
+      weightKg: null,
     }];
   });
   const removeSackRow = (idx: number) => setSackRows(prev => prev.filter((_, i) => i !== idx));
@@ -701,19 +701,19 @@ export default function TransactionsPage() {
                 Add Row
               </Button>
               {sackRows.length > 1 && sackRows.some(r => r.weightKg && r.weightKg > 0) && (
-                <Tooltip title="Copy first row's values to all empty fields">
+                <Tooltip title="Copy first row's weight to all empty weight fields">
                   <Button
                     onClick={() => {
-                      const ref = sackRows.find(r => (r.sacks && r.sacks > 0) || (r.weightKg && r.weightKg > 0));
+                      const ref = sackRows.find(r => r.weightKg && r.weightKg > 0);
                       if (ref) {
                         setSackRows(prev => prev.map(r => ({
-                          sacks: r.sacks ?? ref.sacks,
+                          ...r,
                           weightKg: r.weightKg ?? ref.weightKg,
                         })));
                       }
                     }}
                   >
-                    Fill All
+                    Fill Weights
                   </Button>
                 </Tooltip>
               )}

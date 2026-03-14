@@ -428,4 +428,39 @@ After the fix:
 
 ---
 
+*End of Session Log — February 21, 2026*
+
+---
+
+## Session: March 14, 2026
+
+### Scope: UI/UX Improvements — Batch 2
+
+#### Changes Implemented
+
+| # | Change | Description |
+|---|--------|-------------|
+| 1 | Inventory Transactions Table | Added a daily-filtered Transactions table to the Inventory Summary page showing Date, Seller, Sacks, Net Weight, Price/Kg, Total, and Credit columns with a summary footer row |
+| 2 | Add Row inherits sack count only | "Add Row" in sack weights copies the sack count from the last valid row but leaves weight empty; "Fill Weights" button copies first row's weight to all empty weight fields |
+| 3 | Receipt C.A. deduction display | Purchase receipt now shows Total Sales, C.A. Balance deduction, and Net Payout when seller has outstanding credit |
+| 4 | Receipt business header + half-A4 | Added "ROY COPRA BUY & SELL" business header with address/contact; page sized to half-A4 (148.5mm × 210mm) for bond paper printing |
+| 5 | Seller previous debt in form | After selecting a seller in the purchase form, their existing C.A. balance and total sales are shown in a highlighted card before the date picker |
+
+#### Files Modified
+
+| File | Changes |
+|------|---------|
+| `copra-buy-and-sell-digital-logbook-web/src/pages/Inventory/InventoryPage.tsx` | Added Table import, dailyTxns filter, txnColumns, Transactions table with summary row |
+| `copra-buy-and-sell-digital-logbook-web/src/pages/Transactions/TransactionsPage.tsx` | addSackRow inherits sacks only; Fill Weights button; receipt with business header, half-A4 layout, C.A. deduction section; seller debt card after seller select; selectedSellerTotalSales state |
+
+#### Final Verification
+
+- ✅ All 134 tests passing (78 unit + 39 integration + 17 frontend)
+- ✅ TypeScript build: clean
+- ✅ Vite build: success
+- ✅ Offline desktop build deployed to `C:\Users\Zbziggy\Desktop\CopraLogbook\`
+- ✅ Pushed to origin/main
+
+---
+
 *End of Session Log*

@@ -30,10 +30,10 @@ A full-stack digital logbook for a copra (dried coconut) trading business. Repla
 - **react-signature-canvas** for digital signatures
 
 ### Testing
-- **xUnit** v2.9.3 + **Moq** v4.20.72 — Backend unit tests (72 tests)
+- **xUnit** v2.9.3 + **Moq** v4.20.72 — Backend unit tests (78 tests)
 - **WebApplicationFactory** + **InMemory EF Core** — Backend integration tests (39 tests)
 - **Vitest** v4.0.18 + **React Testing Library** + **jsdom** — Frontend tests (17 tests)
-- **Total: 128 tests — all passing**
+- **Total: 134 tests — all passing**
 
 ---
 
@@ -248,3 +248,20 @@ cd copra-buy-and-sell-digital-logbook-web && npx tsc -b       # TypeScript check
 - ✅ TypeScript build: clean (exit code 0)
 - ✅ Vite build: success (1,450.76 KB)
 - ✅ All POST operations verified working (Add Seller, Set Price, Add User, New Transaction)
+
+### Session: March 14, 2026
+
+**Scope:** UI/UX Improvements — Batch 2
+
+#### Changes Implemented
+- **Inventory Transactions Table**: Added daily-filtered Transactions table to Inventory Summary page with 7 columns and summary footer
+- **Add Row sack inheritance**: "Add Row" copies only sack count from last row (weight left empty). "Fill Weights" button fills empty weight fields from first row with a value.
+- **Receipt C.A. deduction**: Purchase receipt shows Total Sales, C.A. Balance deduction, and Net Payout when seller has outstanding credit
+- **Receipt business header + half-A4**: "ROY COPRA BUY & SELL" header with address/contact; page sized to 148.5mm × 210mm for half-A4 bond paper
+- **Seller debt display in form**: After selecting a seller, their existing C.A. balance and total sales are shown in a highlighted card before the date picker
+
+#### Final Verification
+- ✅ All 134 tests passing (78 unit + 39 integration + 17 frontend)
+- ✅ TypeScript build: clean
+- ✅ Vite build: success
+- ✅ Offline desktop build deployed
