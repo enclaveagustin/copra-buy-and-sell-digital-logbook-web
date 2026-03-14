@@ -48,7 +48,7 @@ A **Flutter tablet application** that mirrors all functionality of the existing 
 | Domain Entities | 8 entities, 3 enums |
 | DTOs | 24 records |
 | Service Interfaces | 9 interfaces, 37 methods |
-| Frontend Pages | 10 pages, 3,320 lines |
+| Frontend Pages | 10 pages, 3,759 lines |
 | Frontend Components | 3 components (Layout, Auth, Signature) |
 | Frontend Services | 2 files (api.ts, endpoints.ts) |
 
@@ -624,16 +624,17 @@ class PagedResponse<T> {
 | Profile header card | Card + Row/Col | Card + Row |
 | 4 stat cards | Total Weight, Total Revenue, Total C.A., Net Payout | Custom StatCard |
 | Contact info descriptions | Ant Design Descriptions | ListTile / custom layout |
-| 3 tabs (Purchases, Credits, Members) | Ant Design Tabs | TabBar + TabBarView |
+| 4 tabs (Purchases, Credits, Payments, Members) | Ant Design Tabs | TabBar + TabBarView |
 | Purchases table | Ant Design Table | DataTable |
 | Credits table with totals row | Table + summary (Total Due, Total Paid, Total Balance) + Pay/Edit buttons | DataTable + summary row + buttons |
+| Payments tab (quick payment form) | Form + Select credit + amount + Pay Full | Form + Dropdown + ListView |
 | Members table (Koprasero only) | Table + View/Transfer | DataTable + buttons |
 | Add financing modal | Modal + Form | AlertDialog + Form |
 | Payment modal (full/partial) | Modal + Form + history + Pay Full button | AlertDialog + Form + ListView |
 | Edit credit modal | Modal + Form | AlertDialog + Form |
 | E-signature modal (draw + upload) | react-signature-canvas + Upload | hand_signature + image_picker |
 | Transfer member modal | Modal + Select | AlertDialog + Dropdown |
-| **Lines:** | ~720 → ~870 |
+| **Lines:** | 855 → ~1,000 |
 
 ### Screen 5: Purchases (Transactions) Screen
 | Feature | React (Current) | Flutter (Target) |
@@ -643,15 +644,17 @@ class PagedResponse<T> {
 | Search bar | Input | TextField |
 | Paginated table | Ant Design Table | PaginatedDataTable |
 | New purchase modal | Modal + Form (seller select, date, dynamic sack rows, credit fields) | AlertDialog + Form |
-| Sack-based weight entry | Dynamic sack rows (sacks × weight), live computation | ListView.builder + Form |
+| Seller C.A. balance card | After seller select, shows existing debt + total sales | Card widget after seller dropdown |
+| Sack-based weight entry | Dynamic sack rows (sacks × weight), Add Row inherits sack count only | ListView.builder + Form |
+| Fill Weights button | Copies first row's weight to all empty weight fields | Button with fill logic |
 | Auto tare deduction | 0.3 kg/sack (multi), 0.5 kg (single) | Computed in real-time |
 | Auto-create seller inline | Select dropdownRender | Autocomplete with "Add new" option |
 | Edit purchase modal | Modal + Form (date, notes) | AlertDialog + Form |
 | E-signature capture | react-signature-canvas | hand_signature |
-| Print receipt (with C.A. & net payout) | window.open with styled HTML | Custom receipt widget + printing |
+| Print receipt | Business header, half-A4 layout, C.A. deduction, net payout | Custom receipt widget + printing |
 | Delete confirmation | Modal.confirm | AlertDialog |
 | CSV export | Client-side blob | CSV string + share/save |
-| **Lines:** | ~780 → ~900 |
+| **Lines:** | 801 → ~950 |
 
 ### Screen 6: Credits/Utang Screen
 | Feature | React (Current) | Flutter (Target) |
@@ -680,10 +683,11 @@ class PagedResponse<T> {
 |---------|----------------|-------------------|
 | Date picker | DatePicker | showDatePicker |
 | Daily stat cards (3) | Statistic cards | Custom StatCard |
+| Daily transactions table | Ant Design Table with summary row | DataTable with summary |
 | Weekly stat cards (3) | Cards | Cards |
 | Monthly stat cards (3) | Cards | Cards |
 | All-time stat cards (3) | Gradient cards | Container with gradient |
-| **Lines:** | 165 → ~250 |
+| **Lines:** | 202 → ~300 |
 
 ### Screen 9: User Management Screen (Admin only)
 | Feature | React (Current) | Flutter (Target) |
