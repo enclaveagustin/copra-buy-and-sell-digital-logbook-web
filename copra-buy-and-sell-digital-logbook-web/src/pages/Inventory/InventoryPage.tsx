@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Row, Col, DatePicker, Space, Typography, Card, Statistic, message, Spin } from 'antd';
+import { Row, Col, DatePicker, Space, Typography, Card, Statistic, message, Spin, Table, Tag } from 'antd';
 import {
   ShoppingCartOutlined,
   DollarOutlined,
@@ -7,6 +7,7 @@ import {
 } from '@ant-design/icons';
 import { inventoryApi, transactionsApi } from '../../services/endpoints';
 import type { InventorySummary, Transaction } from '../../types';
+import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -57,6 +58,19 @@ export default function InventoryPage() {
   const monthlyAmount = monthlyTxns.reduce((s, t) => s + t.totalAmount, 0);
   const allWeight = transactions.reduce((s, t) => s + t.weightKg, 0);
   const allAmount = transactions.reduce((s, t) => s + t.totalAmount, 0);
+
+  // Daily transactions for the selected date
+  const dailyTxns = transactions.filter((t) => dayjs(t.date).isSame(selectedDate, 'day'));
+
+  const txnColumns: ColumnsType<Transaction> = [
+    { title: 'Date', dataIndex: 'date', render: (v: string) => dayjs(v).format('MM/DD/YY'), sorter: (a, b) => dayjs(a.date).unix() - dayjs(b.date).unix() },
+    { title: 'Seller', dataIndex: 'sellerName', render: (v: string) => <Text strong>{v}</Text> },
+    { title: 'Sacks', dataIndex: 'numberOfSacks', render: (v: number) => v > 0 ? v : '-', align: 'right' as const },
+    { title: 'Net Wt (kg)', dataIndex: 'weightKg', render: (v: number) => v.toFixed(2), align: 'right' as const },
+    { title: 'Price/Kg', dataIndex: 'pricePerKg', render: (v: number) => `₱${v.toFixed(2)}`, align: 'right' as const },
+    { title: 'Total', dataIndex: 'totalAmount', render: (v: number) => <Text strong style={{ color: '#6366f1' }}>₱{v.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</Text>, align: 'right' as const },
+    { title: 'Credit', dataIndex: 'hasCredit', render: (v: boolean) => v ? <Tag color="red">C.A.</Tag> : <Tag color="green">No</Tag> },
+  ];
 
   if (loading && !summary) {
     return <div className="spinner-center"><Spin size="large" /></div>;
@@ -172,6 +186,32 @@ export default function InventoryPage() {
           </Card>
         </Col>
       </Row>
+
+      {/* Daily Transactions Table */}
+      <Title level={5} className="section-mt-lg">📋 Transactions — {selectedDate.format('MMMM D, YYYY')}</Title>
+      <Card className="card-rounded">
+        <Table<Transaction>
+          rowKey="id"
+          columns={txnColumns}
+          dataSource={dailyTxns}
+          loading={loading}
+          pagination={{ pageSize: 10, showSizeChanger: true, showTotal: (t) => `${t} transactions` }}
+          size="small"
+          summary={(data) => {
+            const tw = data.reduce((s, r) => s + r.weightKg, 0);
+            const ta = data.reduce((s, r) => s + r.totalAmount, 0);
+            return (
+              <Table.Summary.Row style={{ background: '#fafafa', fontWeight: 'bold' }}>
+                <Table.Summary.Cell index={0} colSpan={3}>Total</Table.Summary.Cell>
+                <Table.Summary.Cell index={3} align="right">{tw.toFixed(2)}</Table.Summary.Cell>
+                <Table.Summary.Cell index={4} />
+                <Table.Summary.Cell index={5} align="right">₱{ta.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</Table.Summary.Cell>
+                <Table.Summary.Cell index={6} />
+              </Table.Summary.Row>
+            );
+          }}
+        />
+      </Card>
     </div>
   );
 }

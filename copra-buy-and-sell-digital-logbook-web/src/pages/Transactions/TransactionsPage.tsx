@@ -69,6 +69,7 @@ export default function TransactionsPage() {
   const [form] = Form.useForm();
   const [editForm] = Form.useForm();
   const [selectedSellerBalance, setSelectedSellerBalance] = useState<number | null>(null);
+  const [selectedSellerTotalSales, setSelectedSellerTotalSales] = useState<number | null>(null);
 
   const fetchSellers = useCallback(async () => {
     try {
@@ -101,6 +102,7 @@ export default function TransactionsPage() {
     setNewSellerName('');
     setSackRows([{ sacks: null, weightKg: null }]);
     setSelectedSellerBalance(null);
+    setSelectedSellerTotalSales(null);
     setModalOpen(true);
   };
 
@@ -119,8 +121,11 @@ export default function TransactionsPage() {
   };
 
   const addSackRow = () => setSackRows(prev => {
-    const lastWeight = [...prev].reverse().find(r => r.weightKg && r.weightKg > 0)?.weightKg ?? null;
-    return [...prev, { sacks: null, weightKg: lastWeight }];
+    const lastRow = [...prev].reverse().find(r => (r.sacks && r.sacks > 0) || (r.weightKg && r.weightKg > 0));
+    return [...prev, {
+      sacks: lastRow?.sacks ?? null,
+      weightKg: lastRow?.weightKg ?? null,
+    }];
   });
   const removeSackRow = (idx: number) => setSackRows(prev => prev.filter((_, i) => i !== idx));
   const updateSackRow = (idx: number, field: keyof SackRow, value: number | null) => {
@@ -203,12 +208,16 @@ export default function TransactionsPage() {
   };
 
   const printReceipt = async (txn: Transaction) => {
-    // Fetch seller profile for C.A. data
+    // Fetch seller profile for C.A. and total sales data
+    let sellerTotalSales = 0;
     let sellerOutstandingCA = 0;
     try {
       const profile = await sellersApi.getProfile(txn.sellerId);
+      sellerTotalSales = profile.totalAmountEarned;
       sellerOutstandingCA = profile.outstandingBalance;
     } catch { /* proceed without seller data */ }
+
+    const netPayout = sellerTotalSales - sellerOutstandingCA;
 
     const printWindow = window.open('', '_blank', 'width=500,height=700');
     if (!printWindow) {
@@ -237,31 +246,41 @@ export default function TransactionsPage() {
       <head>
         <title>Purchase Receipt</title>
         <style>
-          body { font-family: 'Courier New', monospace; padding: 20px; max-width: 380px; margin: 0 auto; font-size: 14px; }
-          .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 8px; margin-bottom: 12px; }
-          .header .title { font-size: 20px; font-weight: bold; letter-spacing: 2px; }
-          .header .seller { font-size: 16px; margin-top: 4px; }
-          .header .date { font-size: 13px; color: #555; }
-          .section { margin: 10px 0; }
-          .sack-row { display: flex; gap: 4px; font-size: 15px; line-height: 1.6; }
+          @page { size: 148.5mm 210mm; margin: 8mm; }
+          body { font-family: 'Courier New', monospace; padding: 10px; max-width: 380px; margin: 0 auto; font-size: 13px; }
+          .business-header { text-align: center; margin-bottom: 6px; }
+          .business-header .biz-name { font-size: 16px; font-weight: bold; letter-spacing: 1px; }
+          .business-header .biz-address, .business-header .biz-contact { font-size: 10px; color: #555; }
+          .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 6px; margin-bottom: 10px; }
+          .header .title { font-size: 18px; font-weight: bold; letter-spacing: 2px; }
+          .header .seller { font-size: 15px; margin-top: 3px; }
+          .header .date { font-size: 12px; color: #555; }
+          .section { margin: 8px 0; }
+          .sack-row { display: flex; gap: 4px; font-size: 14px; line-height: 1.5; }
           .sack-count { width: 30px; text-align: right; }
           .sack-weight { width: 60px; text-align: right; }
-          .totals-line { display: flex; justify-content: space-between; border-top: 1px dashed #999; padding-top: 4px; margin-top: 4px; font-weight: bold; font-size: 15px; }
-          .calc-row { display: flex; justify-content: space-between; margin: 4px 0; font-size: 14px; }
+          .totals-line { display: flex; justify-content: space-between; border-top: 1px dashed #999; padding-top: 3px; margin-top: 3px; font-weight: bold; font-size: 14px; }
+          .calc-row { display: flex; justify-content: space-between; margin: 3px 0; font-size: 13px; }
           .calc-label { color: #555; }
           .calc-value { font-weight: bold; }
-          .divider { border-top: 2px dashed #333; margin: 10px 0; }
-          .divider-light { border-top: 1px dashed #ccc; margin: 8px 0; }
-          .grand-total { text-align: center; font-size: 22px; font-weight: bold; margin: 12px 0; padding: 8px; border: 2px solid #333; }
+          .divider { border-top: 2px dashed #333; margin: 8px 0; }
+          .divider-light { border-top: 1px dashed #ccc; margin: 6px 0; }
+          .grand-total { text-align: center; font-size: 20px; font-weight: bold; margin: 10px 0; padding: 6px; border: 2px solid #333; }
           .deduction { color: #dc2626; }
           .payout { color: #059669; }
-          .footer { text-align: center; font-size: 11px; color: #999; margin-top: 15px; border-top: 2px dashed #333; padding-top: 8px; }
-          @media print { body { margin: 0; padding: 10px; } }
+          .footer { text-align: center; font-size: 10px; color: #999; margin-top: 10px; border-top: 2px dashed #333; padding-top: 6px; }
+          @media print { body { margin: 0; padding: 8px; } }
         </style>
       </head>
       <body>
+        <div class="business-header">
+          <div class="biz-name">ROY COPRA BUY & SELL</div>
+          <div class="biz-address">Purok 6, Poblacion Mawab, Davao de Oro</div>
+          <div class="biz-contact">Contact: 0907 483 4678 / 0948 582 6794</div>
+        </div>
+
         <div class="header">
-          <div class="title">COPRA</div>
+          <div class="title">PURCHASE RECEIPT</div>
           <div class="seller">${txn.sellerName}</div>
           <div class="date">${dayjs(txn.date).format(DATE_FORMAT)}</div>
         </div>
@@ -310,16 +329,27 @@ export default function TransactionsPage() {
 
         <div class="grand-total">₱${txn.totalAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
 
-        ${txn.hasCredit ? '<div style="text-align:center;color:#dc2626;font-weight:bold;margin-bottom:8px;">* C.A. / Utang Deducted *</div>' : ''}
+        ${txn.hasCredit ? '<div style="text-align:center;color:#dc2626;font-weight:bold;margin-bottom:6px;font-size:12px;">* C.A. / Utang Deducted *</div>' : ''}
         ${txn.notes ? `<div class="calc-row"><span class="calc-label">Notes:</span><span class="calc-value">${txn.notes}</span></div>` : ''}
 
-        ${sellerOutstandingCA > 0 ? `
+        ${sellerTotalSales > 0 || sellerOutstandingCA > 0 ? `
           <div class="divider"></div>
           <div class="section">
             <div class="calc-row">
-              <span class="calc-label">C.A. Balance:</span>
-              <span class="calc-value deduction">−₱${sellerOutstandingCA.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+              <span class="calc-label">Total Sales:</span>
+              <span class="calc-value">₱${sellerTotalSales.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
             </div>
+            ${sellerOutstandingCA > 0 ? `
+              <div class="calc-row">
+                <span class="calc-label">C.A. Balance:</span>
+                <span class="calc-value deduction">−₱${sellerOutstandingCA.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+              </div>
+              <div class="divider-light"></div>
+              <div class="calc-row">
+                <span class="calc-label">Net Payout:</span>
+                <span class="calc-value ${netPayout >= 0 ? 'payout' : 'deduction'}">₱${netPayout.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+              </div>
+            ` : ''}
           </div>
         ` : ''}
 
@@ -571,7 +601,11 @@ export default function TransactionsPage() {
               style={{ borderRadius: 8 }}
               onChange={(sellerId: string) => {
                 setSelectedSellerBalance(null);
-                sellersApi.getProfile(sellerId).then(p => setSelectedSellerBalance(p.outstandingBalance)).catch(() => {});
+                setSelectedSellerTotalSales(null);
+                sellersApi.getProfile(sellerId).then(p => {
+                  setSelectedSellerBalance(p.outstandingBalance);
+                  setSelectedSellerTotalSales(p.totalAmountEarned);
+                }).catch(() => {});
               }}
               dropdownRender={(menu) => (
                 <>
@@ -593,6 +627,23 @@ export default function TransactionsPage() {
               )}
             />
           </Form.Item>
+
+          {/* Show seller's existing C.A. balance after seller is selected */}
+          {selectedSellerBalance !== null && selectedSellerBalance > 0 && (
+            <Card size="small" style={{ marginBottom: 12, background: '#fef2f2', borderColor: '#fecaca' }}>
+              <Text type="danger" strong>
+                ⚠ Existing C.A. Balance: ₱{selectedSellerBalance.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+              </Text>
+              {selectedSellerTotalSales !== null && (
+                <div style={{ marginTop: 4 }}>
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    Total Sales to Date: ₱{selectedSellerTotalSales.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                  </Text>
+                </div>
+              )}
+            </Card>
+          )}
+
           <Form.Item
             name="date"
             label="Purchase Date"
@@ -650,19 +701,19 @@ export default function TransactionsPage() {
                 Add Row
               </Button>
               {sackRows.length > 1 && sackRows.some(r => r.weightKg && r.weightKg > 0) && (
-                <Tooltip title="Copy first row's weight to all empty weight fields">
+                <Tooltip title="Copy first row's values to all empty fields">
                   <Button
                     onClick={() => {
-                      const refWeight = sackRows.find(r => r.weightKg && r.weightKg > 0)?.weightKg ?? null;
-                      if (refWeight) {
+                      const ref = sackRows.find(r => (r.sacks && r.sacks > 0) || (r.weightKg && r.weightKg > 0));
+                      if (ref) {
                         setSackRows(prev => prev.map(r => ({
-                          ...r,
-                          weightKg: r.weightKg ?? refWeight,
+                          sacks: r.sacks ?? ref.sacks,
+                          weightKg: r.weightKg ?? ref.weightKg,
                         })));
                       }
                     }}
                   >
-                    Fill Weights
+                    Fill All
                   </Button>
                 </Tooltip>
               )}
@@ -712,13 +763,6 @@ export default function TransactionsPage() {
 
           {hasCredit && (
             <>
-              {selectedSellerBalance !== null && selectedSellerBalance > 0 && (
-                <Card size="small" style={{ marginBottom: 12, background: '#fef2f2', borderColor: '#fecaca' }}>
-                  <Text type="danger" strong>
-                    Existing C.A. Balance: ₱{selectedSellerBalance.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
-                  </Text>
-                </Card>
-              )}
               <Form.Item
                 name="creditAmount"
                 label="Credit Amount (₱)"
