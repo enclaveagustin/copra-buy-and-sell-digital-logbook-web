@@ -102,9 +102,9 @@ public class ReportService : IReportService
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"{t.NumberOfSacks}");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"{t.GrossWeightKg:N2}");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"{t.TareWeight:N2}");
-                            table.Cell().Background(bg).Padding(3).AlignRight().Text($"{t.WeightKg:N2}");
+                            table.Cell().Background(bg).Padding(3).AlignRight().Text($"{t.WeightKg:N2}").Bold();
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"₱{t.PricePerKg:N2}");
-                            table.Cell().Background(bg).Padding(3).AlignRight().Text($"₱{t.TotalAmount:N2}");
+                            table.Cell().Background(bg).Padding(3).AlignRight().Text($"₱{t.TotalAmount:N2}").Bold();
                             table.Cell().Background(bg).Padding(3).AlignCenter().Text(t.HasCredit ? "Yes" : "No");
                         }
                     });
@@ -497,8 +497,8 @@ public class ReportService : IReportService
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"{r.TotalSacks}");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"{r.TotalGrossKg:N2}");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"{r.TotalTareKg:N2}");
-                            table.Cell().Background(bg).Padding(3).AlignRight().Text($"{r.TotalWeightKg:N2}");
-                            table.Cell().Background(bg).Padding(3).AlignRight().Text($"₱{r.TotalAmount:N2}");
+                            table.Cell().Background(bg).Padding(3).AlignRight().Text($"{r.TotalWeightKg:N2}").Bold();
+                            table.Cell().Background(bg).Padding(3).AlignRight().Text($"₱{r.TotalAmount:N2}").Bold();
                         }
                     });
                 });

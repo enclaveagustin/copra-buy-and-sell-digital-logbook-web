@@ -21,7 +21,7 @@ import {
   Tabs,
   Input,
 } from 'antd';
-import { DollarOutlined, EyeOutlined, WarningOutlined, DownloadOutlined, PlusOutlined, BankOutlined, EditOutlined } from '@ant-design/icons';
+import { DollarOutlined, EyeOutlined, WarningOutlined, DownloadOutlined, PlusOutlined, BankOutlined, EditOutlined, PrinterOutlined } from '@ant-design/icons';
 import { creditsApi, paymentsApi, sellersApi } from '../../services/endpoints';
 import type { Credit, Payment, CreatePaymentRequest, CreateFinancingRequest, UpdateCreditRequest, Seller } from '../../types';
 import type { ColumnsType } from 'antd/es/table';
@@ -159,6 +159,102 @@ export default function CreditsPage() {
     }
   };
 
+  const printPaymentReceipt = (params: {
+    sellerName: string;
+    paymentDate: string;
+    amountPaid: number;
+    creditAmountBorrowed: number;
+    previousBalance: number;
+    newBalance: number;
+  }) => {
+    const printWindow = window.open('', '_blank', 'width=500,height=700');
+    if (!printWindow) {
+      message.error('Please allow popups for this site');
+      return;
+    }
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>C.A. Payment Receipt</title>
+        <style>
+          @page { size: 148.5mm 210mm; margin: 8mm; }
+          body { font-family: 'Courier New', monospace; padding: 10px; max-width: 380px; margin: 0 auto; font-size: 13px; }
+          .business-header { text-align: center; margin-bottom: 6px; }
+          .business-header .biz-name { font-size: 16px; font-weight: bold; letter-spacing: 1px; }
+          .business-header .biz-address, .business-header .biz-contact { font-size: 10px; color: #555; }
+          .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 6px; margin-bottom: 10px; }
+          .header .title { font-size: 18px; font-weight: bold; letter-spacing: 2px; color: #059669; }
+          .header .seller { font-size: 15px; margin-top: 3px; }
+          .header .date { font-size: 12px; color: #555; }
+          .section { margin: 8px 0; }
+          .calc-row { display: flex; justify-content: space-between; margin: 5px 0; font-size: 13px; }
+          .calc-label { color: #555; }
+          .calc-value { font-weight: bold; }
+          .divider { border-top: 2px dashed #333; margin: 8px 0; }
+          .divider-light { border-top: 1px dashed #ccc; margin: 6px 0; }
+          .grand-total { text-align: center; font-size: 20px; font-weight: bold; margin: 10px 0; padding: 6px; border: 2px solid #059669; color: #059669; }
+          .deduction { color: #dc2626; }
+          .payout { color: #059669; }
+          .badge { text-align: center; font-size: 11px; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 4px 8px; border-radius: 4px; margin: 6px 0; color: #166534; font-weight: bold; }
+          .footer { text-align: center; font-size: 10px; color: #999; margin-top: 10px; border-top: 2px dashed #333; padding-top: 6px; }
+          @media print { body { margin: 0; padding: 8px; } }
+        </style>
+      </head>
+      <body>
+        <div class="business-header">
+          <div class="biz-name">ROY COPRA BUY & SELL</div>
+          <div class="biz-address">Purok 6, Poblacion Mawab, Davao de Oro</div>
+          <div class="biz-contact">Contact: 0907 483 4678 / 0948 582 6794</div>
+        </div>
+
+        <div class="header">
+          <div class="title">C.A. PAYMENT RECEIPT</div>
+          <div class="seller">${params.sellerName}</div>
+          <div class="date">${dayjs(params.paymentDate).format(DATE_FORMAT)}</div>
+        </div>
+
+        <div class="section">
+          <div class="calc-row">
+            <span class="calc-label">Amount Borrowed:</span>
+            <span class="calc-value">₱${params.creditAmountBorrowed.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+          </div>
+          <div class="calc-row">
+            <span class="calc-label">Previous Balance:</span>
+            <span class="calc-value deduction">₱${params.previousBalance.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="grand-total">PAID: ₱${params.amountPaid.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</div>
+
+        <div class="divider"></div>
+
+        <div class="section">
+          <div class="calc-row">
+            <span class="calc-label">₱${params.previousBalance.toLocaleString('en-PH', { minimumFractionDigits: 2 })} − ₱${params.amountPaid.toLocaleString('en-PH', { minimumFractionDigits: 2 })} =</span>
+            <span class="calc-value">₱${params.newBalance.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+          </div>
+          <div class="divider-light"></div>
+          <div class="calc-row">
+            <span class="calc-label">Remaining Balance:</span>
+            <span class="calc-value ${params.newBalance <= 0 ? 'payout' : 'deduction'}">₱${params.newBalance.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+          </div>
+          ${params.newBalance <= 0 ? '<div class="badge">✅ FULLY PAID</div>' : ''}
+        </div>
+
+        <div class="footer">
+          <div>${dayjs().format('YYYY-MM-DD HH:mm:ss')}</div>
+        </div>
+        <script>window.onload = function() { window.print(); }</script>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
   const handlePayment = async (values: { paymentDate: dayjs.Dayjs; amountPaid: number }) => {
     if (!selectedCredit) return;
     const req: CreatePaymentRequest = {
@@ -169,6 +265,17 @@ export default function CreditsPage() {
     try {
       await paymentsApi.create(req);
       message.success('Payment recorded successfully');
+
+      // Print C.A. payment receipt
+      printPaymentReceipt({
+        sellerName: selectedCredit.sellerName,
+        paymentDate: values.paymentDate.format('YYYY-MM-DD'),
+        amountPaid: values.amountPaid,
+        creditAmountBorrowed: selectedCredit.amountBorrowed,
+        previousBalance: selectedCredit.balanceRemaining,
+        newBalance: selectedCredit.balanceRemaining - values.amountPaid,
+      });
+
       setPayModalOpen(false);
       fetchCredits();
     } catch (err: unknown) {
@@ -463,12 +570,33 @@ export default function CreditsPage() {
               <Text type="secondary">No payments recorded yet.</Text>
             ) : (
               <Timeline
-                items={payments.map((p) => ({
+                items={payments.map((p, idx) => ({
                   color: 'green',
                   children: (
                     <div>
                       <Text strong>₱{p.amountPaid.toFixed(2)}</Text>
                       <Text type="secondary"> — {dayjs(p.paymentDate).format(DATE_FORMAT)}</Text>
+                      <Tooltip title="Print Receipt">
+                        <Button
+                          type="link"
+                          size="small"
+                          icon={<PrinterOutlined />}
+                          onClick={() => {
+                            if (!selectedCredit) return;
+                            const prevBalance = idx === 0
+                              ? p.balanceRemaining + p.amountPaid
+                              : payments[idx - 1].balanceRemaining;
+                            printPaymentReceipt({
+                              sellerName: selectedCredit.sellerName,
+                              paymentDate: p.paymentDate,
+                              amountPaid: p.amountPaid,
+                              creditAmountBorrowed: selectedCredit.amountBorrowed,
+                              previousBalance: prevBalance,
+                              newBalance: p.balanceRemaining,
+                            });
+                          }}
+                        />
+                      </Tooltip>
                       <br />
                       <Text type="secondary" style={{ fontSize: 12 }}>
                         Balance after: ₱{p.balanceRemaining.toFixed(2)}
