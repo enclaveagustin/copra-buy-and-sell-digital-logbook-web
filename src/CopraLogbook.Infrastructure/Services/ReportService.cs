@@ -55,6 +55,7 @@ public class ReportService : IReportService
                     col.Item().PaddingBottom(8).Row(row =>
                     {
                         row.RelativeItem().Text($"Total Transactions: {totalCount}").Bold();
+                        row.RelativeItem().Text($"Total Sacks: {transactions.Sum(t => t.NumberOfSacks)}").Bold();
                         row.RelativeItem().Text($"Total Weight: {totalWeight:N2} kg").Bold();
                         row.RelativeItem().Text($"Total Revenue: ₱{totalAmount:N2}").Bold();
                     });
@@ -66,7 +67,10 @@ public class ReportService : IReportService
                             cols.ConstantColumn(30);   // #
                             cols.RelativeColumn(2);    // Date
                             cols.RelativeColumn(3);    // Seller
-                            cols.RelativeColumn(1.5f); // Weight
+                            cols.RelativeColumn(1);    // Sacks
+                            cols.RelativeColumn(1.5f); // Gross Weight
+                            cols.RelativeColumn(1.2f); // Tare
+                            cols.RelativeColumn(1.5f); // Net Weight
                             cols.RelativeColumn(1.5f); // Price/kg
                             cols.RelativeColumn(2);    // Total
                             cols.RelativeColumn(1);    // Credit
@@ -78,7 +82,10 @@ public class ReportService : IReportService
                             header.Cell().Background(Colors.Indigo.Lighten4).Padding(4).Text("#").Style(style);
                             header.Cell().Background(Colors.Indigo.Lighten4).Padding(4).Text("Date").Style(style);
                             header.Cell().Background(Colors.Indigo.Lighten4).Padding(4).Text("Seller").Style(style);
-                            header.Cell().Background(Colors.Indigo.Lighten4).Padding(4).AlignRight().Text("Weight (kg)").Style(style);
+                            header.Cell().Background(Colors.Indigo.Lighten4).Padding(4).AlignRight().Text("Sacks").Style(style);
+                            header.Cell().Background(Colors.Indigo.Lighten4).Padding(4).AlignRight().Text("Gross (kg)").Style(style);
+                            header.Cell().Background(Colors.Indigo.Lighten4).Padding(4).AlignRight().Text("Tare (kg)").Style(style);
+                            header.Cell().Background(Colors.Indigo.Lighten4).Padding(4).AlignRight().Text("Net (kg)").Style(style);
                             header.Cell().Background(Colors.Indigo.Lighten4).Padding(4).AlignRight().Text("Price/kg").Style(style);
                             header.Cell().Background(Colors.Indigo.Lighten4).Padding(4).AlignRight().Text("Total Amount").Style(style);
                             header.Cell().Background(Colors.Indigo.Lighten4).Padding(4).AlignCenter().Text("Credit").Style(style);
@@ -92,6 +99,9 @@ public class ReportService : IReportService
                             table.Cell().Background(bg).Padding(3).Text($"{i + 1}");
                             table.Cell().Background(bg).Padding(3).Text(t.Date.ToString("MM/dd/yy"));
                             table.Cell().Background(bg).Padding(3).Text(t.Seller?.FullName ?? "—");
+                            table.Cell().Background(bg).Padding(3).AlignRight().Text($"{t.NumberOfSacks}");
+                            table.Cell().Background(bg).Padding(3).AlignRight().Text($"{t.GrossWeightKg:N2}");
+                            table.Cell().Background(bg).Padding(3).AlignRight().Text($"{t.TareWeight:N2}");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"{t.WeightKg:N2}");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"₱{t.PricePerKg:N2}");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"₱{t.TotalAmount:N2}");
@@ -121,16 +131,16 @@ public class ReportService : IReportService
         ws.Cell("A1").Value = "Transaction Summary Report";
         ws.Cell("A1").Style.Font.Bold = true;
         ws.Cell("A1").Style.Font.FontSize = 14;
-        ws.Range("A1:G1").Merge();
+        ws.Range("A1:J1").Merge();
 
         var dateRange = FormatDateRange(from, to);
         ws.Cell("A2").Value = dateRange;
-        ws.Range("A2:G2").Merge();
+        ws.Range("A2:J2").Merge();
         ws.Cell("A2").Style.Font.Italic = true;
 
         // Headers
         var headerRow = 4;
-        string[] headers = ["#", "Date", "Seller", "Weight (kg)", "Price/kg (₱)", "Total Amount (₱)", "Has Credit"];
+        string[] headers = ["#", "Date", "Seller", "Sacks", "Gross (kg)", "Tare (kg)", "Net Weight (kg)", "Price/kg (₱)", "Total Amount (₱)", "Has Credit"];
         for (var i = 0; i < headers.Length; i++)
         {
             var cell = ws.Cell(headerRow, i + 1);
@@ -148,13 +158,18 @@ public class ReportService : IReportService
             ws.Cell(row, 1).Value = i + 1;
             ws.Cell(row, 2).Value = t.Date.ToString("MM/dd/yy");
             ws.Cell(row, 3).Value = t.Seller?.FullName ?? "—";
-            ws.Cell(row, 4).Value = (double)t.WeightKg;
-            ws.Cell(row, 4).Style.NumberFormat.Format = "#,##0.00";
-            ws.Cell(row, 5).Value = (double)t.PricePerKg;
+            ws.Cell(row, 4).Value = t.NumberOfSacks;
+            ws.Cell(row, 5).Value = (double)t.GrossWeightKg;
             ws.Cell(row, 5).Style.NumberFormat.Format = "#,##0.00";
-            ws.Cell(row, 6).Value = (double)t.TotalAmount;
+            ws.Cell(row, 6).Value = (double)t.TareWeight;
             ws.Cell(row, 6).Style.NumberFormat.Format = "#,##0.00";
-            ws.Cell(row, 7).Value = t.HasCredit ? "Yes" : "No";
+            ws.Cell(row, 7).Value = (double)t.WeightKg;
+            ws.Cell(row, 7).Style.NumberFormat.Format = "#,##0.00";
+            ws.Cell(row, 8).Value = (double)t.PricePerKg;
+            ws.Cell(row, 8).Style.NumberFormat.Format = "#,##0.00";
+            ws.Cell(row, 9).Value = (double)t.TotalAmount;
+            ws.Cell(row, 9).Style.NumberFormat.Format = "#,##0.00";
+            ws.Cell(row, 10).Value = t.HasCredit ? "Yes" : "No";
         }
 
         // Totals row
@@ -162,12 +177,20 @@ public class ReportService : IReportService
         ws.Cell(totalsRow, 1).Value = "TOTAL";
         ws.Cell(totalsRow, 1).Style.Font.Bold = true;
         ws.Cell(totalsRow, 2).Value = $"{totalCount} transactions";
-        ws.Cell(totalsRow, 4).Value = (double)totalWeight;
-        ws.Cell(totalsRow, 4).Style.NumberFormat.Format = "#,##0.00";
+        ws.Cell(totalsRow, 4).Value = transactions.Sum(t => t.NumberOfSacks);
         ws.Cell(totalsRow, 4).Style.Font.Bold = true;
-        ws.Cell(totalsRow, 6).Value = (double)totalAmount;
+        ws.Cell(totalsRow, 5).Value = (double)transactions.Sum(t => t.GrossWeightKg);
+        ws.Cell(totalsRow, 5).Style.NumberFormat.Format = "#,##0.00";
+        ws.Cell(totalsRow, 5).Style.Font.Bold = true;
+        ws.Cell(totalsRow, 6).Value = (double)transactions.Sum(t => t.TareWeight);
         ws.Cell(totalsRow, 6).Style.NumberFormat.Format = "#,##0.00";
         ws.Cell(totalsRow, 6).Style.Font.Bold = true;
+        ws.Cell(totalsRow, 7).Value = (double)totalWeight;
+        ws.Cell(totalsRow, 7).Style.NumberFormat.Format = "#,##0.00";
+        ws.Cell(totalsRow, 7).Style.Font.Bold = true;
+        ws.Cell(totalsRow, 9).Value = (double)totalAmount;
+        ws.Cell(totalsRow, 9).Style.NumberFormat.Format = "#,##0.00";
+        ws.Cell(totalsRow, 9).Style.Font.Bold = true;
 
         ws.Columns().AdjustToContents();
 
@@ -395,31 +418,32 @@ public class ReportService : IReportService
         var dailySummary = transactions
             .GroupBy(t => t.Date.Date)
             .Select(g => new InventoryRow(
-                g.Key, g.Sum(t => t.WeightKg), g.Sum(t => t.TotalAmount), g.Count()))
+                g.Key, g.Sum(t => t.NumberOfSacks), g.Sum(t => t.GrossWeightKg), g.Sum(t => t.TareWeight), g.Sum(t => t.WeightKg), g.Sum(t => t.TotalAmount), g.Count()))
             .OrderBy(r => r.Date)
             .ToList();
 
         var totalWeight = transactions.Sum(t => t.WeightKg);
         var totalAmount = transactions.Sum(t => t.TotalAmount);
         var totalCount = transactions.Count;
+        var totalSacks = transactions.Sum(t => t.NumberOfSacks);
 
         return format.ToLowerInvariant() == "pdf"
-            ? GenerateInventoryPdf(dailySummary, totalWeight, totalAmount, totalCount, from, to)
-            : GenerateInventoryExcel(dailySummary, totalWeight, totalAmount, totalCount, from, to);
+            ? GenerateInventoryPdf(dailySummary, totalWeight, totalAmount, totalCount, totalSacks, from, to)
+            : GenerateInventoryExcel(dailySummary, totalWeight, totalAmount, totalCount, totalSacks, from, to);
     }
 
-    private record InventoryRow(DateTime Date, decimal TotalWeightKg, decimal TotalAmount, int TransactionCount);
+    private record InventoryRow(DateTime Date, int TotalSacks, decimal TotalGrossKg, decimal TotalTareKg, decimal TotalWeightKg, decimal TotalAmount, int TransactionCount);
 
     private static byte[] GenerateInventoryPdf(
         List<InventoryRow> rows,
-        decimal totalWeight, decimal totalAmount, int totalCount,
+        decimal totalWeight, decimal totalAmount, int totalCount, int totalSacks,
         DateTime? from, DateTime? to)
     {
         var document = Document.Create(container =>
         {
             container.Page(page =>
             {
-                page.Size(PageSizes.A4);
+                page.Size(PageSizes.A4.Landscape());
                 page.Margin(30);
                 page.DefaultTextStyle(x => x.FontSize(9));
 
@@ -430,6 +454,7 @@ public class ReportService : IReportService
                     col.Item().PaddingBottom(8).Row(row =>
                     {
                         row.RelativeItem().Text($"Total Transactions: {totalCount}").Bold();
+                        row.RelativeItem().Text($"Total Sacks: {totalSacks}").Bold();
                         row.RelativeItem().Text($"Total Weight: {totalWeight:N2} kg").Bold();
                         row.RelativeItem().Text($"Total Revenue: ₱{totalAmount:N2}").Bold();
                     });
@@ -441,6 +466,9 @@ public class ReportService : IReportService
                             cols.ConstantColumn(30);
                             cols.RelativeColumn(2);
                             cols.RelativeColumn(1);
+                            cols.RelativeColumn(1);
+                            cols.RelativeColumn(1.5f);
+                            cols.RelativeColumn(1.2f);
                             cols.RelativeColumn(1.5f);
                             cols.RelativeColumn(2);
                         });
@@ -451,7 +479,10 @@ public class ReportService : IReportService
                             header.Cell().Background(Colors.Green.Lighten4).Padding(4).Text("#").Style(style);
                             header.Cell().Background(Colors.Green.Lighten4).Padding(4).Text("Date").Style(style);
                             header.Cell().Background(Colors.Green.Lighten4).Padding(4).AlignRight().Text("Transactions").Style(style);
-                            header.Cell().Background(Colors.Green.Lighten4).Padding(4).AlignRight().Text("Weight (kg)").Style(style);
+                            header.Cell().Background(Colors.Green.Lighten4).Padding(4).AlignRight().Text("Sacks").Style(style);
+                            header.Cell().Background(Colors.Green.Lighten4).Padding(4).AlignRight().Text("Gross (kg)").Style(style);
+                            header.Cell().Background(Colors.Green.Lighten4).Padding(4).AlignRight().Text("Tare (kg)").Style(style);
+                            header.Cell().Background(Colors.Green.Lighten4).Padding(4).AlignRight().Text("Net (kg)").Style(style);
                             header.Cell().Background(Colors.Green.Lighten4).Padding(4).AlignRight().Text("Revenue (₱)").Style(style);
                         });
 
@@ -463,6 +494,9 @@ public class ReportService : IReportService
                             table.Cell().Background(bg).Padding(3).Text($"{i + 1}");
                             table.Cell().Background(bg).Padding(3).Text(r.Date.ToString("MM/dd/yy"));
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"{r.TransactionCount}");
+                            table.Cell().Background(bg).Padding(3).AlignRight().Text($"{r.TotalSacks}");
+                            table.Cell().Background(bg).Padding(3).AlignRight().Text($"{r.TotalGrossKg:N2}");
+                            table.Cell().Background(bg).Padding(3).AlignRight().Text($"{r.TotalTareKg:N2}");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"{r.TotalWeightKg:N2}");
                             table.Cell().Background(bg).Padding(3).AlignRight().Text($"₱{r.TotalAmount:N2}");
                         }
@@ -480,7 +514,7 @@ public class ReportService : IReportService
 
     private static byte[] GenerateInventoryExcel(
         List<InventoryRow> rows,
-        decimal totalWeight, decimal totalAmount, int totalCount,
+        decimal totalWeight, decimal totalAmount, int totalCount, int totalSacks,
         DateTime? from, DateTime? to)
     {
         using var workbook = new XLWorkbook();
@@ -489,14 +523,14 @@ public class ReportService : IReportService
         ws.Cell("A1").Value = "Inventory Summary Report";
         ws.Cell("A1").Style.Font.Bold = true;
         ws.Cell("A1").Style.Font.FontSize = 14;
-        ws.Range("A1:E1").Merge();
+        ws.Range("A1:H1").Merge();
 
         ws.Cell("A2").Value = FormatDateRange(from, to);
-        ws.Range("A2:E2").Merge();
+        ws.Range("A2:H2").Merge();
         ws.Cell("A2").Style.Font.Italic = true;
 
         var headerRow = 4;
-        string[] headers = ["#", "Date", "Transactions", "Weight (kg)", "Revenue (₱)"];
+        string[] headers = ["#", "Date", "Transactions", "Sacks", "Gross (kg)", "Tare (kg)", "Net Weight (kg)", "Revenue (₱)"];
         for (var i = 0; i < headers.Length; i++)
         {
             var cell = ws.Cell(headerRow, i + 1);
@@ -513,10 +547,15 @@ public class ReportService : IReportService
             ws.Cell(row, 1).Value = i + 1;
             ws.Cell(row, 2).Value = r.Date.ToString("MM/dd/yy");
             ws.Cell(row, 3).Value = r.TransactionCount;
-            ws.Cell(row, 4).Value = (double)r.TotalWeightKg;
-            ws.Cell(row, 4).Style.NumberFormat.Format = "#,##0.00";
-            ws.Cell(row, 5).Value = (double)r.TotalAmount;
+            ws.Cell(row, 4).Value = r.TotalSacks;
+            ws.Cell(row, 5).Value = (double)r.TotalGrossKg;
             ws.Cell(row, 5).Style.NumberFormat.Format = "#,##0.00";
+            ws.Cell(row, 6).Value = (double)r.TotalTareKg;
+            ws.Cell(row, 6).Style.NumberFormat.Format = "#,##0.00";
+            ws.Cell(row, 7).Value = (double)r.TotalWeightKg;
+            ws.Cell(row, 7).Style.NumberFormat.Format = "#,##0.00";
+            ws.Cell(row, 8).Value = (double)r.TotalAmount;
+            ws.Cell(row, 8).Style.NumberFormat.Format = "#,##0.00";
         }
 
         var totalsRow = headerRow + 1 + rows.Count;
@@ -524,12 +563,20 @@ public class ReportService : IReportService
         ws.Cell(totalsRow, 1).Style.Font.Bold = true;
         ws.Cell(totalsRow, 3).Value = totalCount;
         ws.Cell(totalsRow, 3).Style.Font.Bold = true;
-        ws.Cell(totalsRow, 4).Value = (double)totalWeight;
+        ws.Cell(totalsRow, 4).Value = totalSacks;
         ws.Cell(totalsRow, 4).Style.Font.Bold = true;
-        ws.Cell(totalsRow, 4).Style.NumberFormat.Format = "#,##0.00";
-        ws.Cell(totalsRow, 5).Value = (double)totalAmount;
+        ws.Cell(totalsRow, 5).Value = (double)rows.Sum(r => r.TotalGrossKg);
         ws.Cell(totalsRow, 5).Style.Font.Bold = true;
         ws.Cell(totalsRow, 5).Style.NumberFormat.Format = "#,##0.00";
+        ws.Cell(totalsRow, 6).Value = (double)rows.Sum(r => r.TotalTareKg);
+        ws.Cell(totalsRow, 6).Style.Font.Bold = true;
+        ws.Cell(totalsRow, 6).Style.NumberFormat.Format = "#,##0.00";
+        ws.Cell(totalsRow, 7).Value = (double)totalWeight;
+        ws.Cell(totalsRow, 7).Style.Font.Bold = true;
+        ws.Cell(totalsRow, 7).Style.NumberFormat.Format = "#,##0.00";
+        ws.Cell(totalsRow, 8).Value = (double)totalAmount;
+        ws.Cell(totalsRow, 8).Style.Font.Bold = true;
+        ws.Cell(totalsRow, 8).Style.NumberFormat.Format = "#,##0.00";
 
         ws.Columns().AdjustToContents();
 

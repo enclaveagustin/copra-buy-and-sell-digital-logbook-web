@@ -178,4 +178,25 @@ export const backupApi = {
     document.body.removeChild(a);
     window.URL.revokeObjectURL(url);
   },
+  exportDb: async (): Promise<void> => {
+    const res = await api.get('/backup/export-db', { responseType: 'blob' });
+    const blob = new Blob([res.data], { type: 'application/zip' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const timestamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    a.download = `copralogbook_db_${timestamp}.zip`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+  },
+  importDb: async (file: File): Promise<{ message: string }> => {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await api.post<{ message: string }>('/backup/import-db', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
 };

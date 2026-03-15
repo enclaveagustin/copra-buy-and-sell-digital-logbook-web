@@ -11,8 +11,13 @@ namespace CopraLogbook.API.Controllers;
 public class BackupController : BaseApiController
 {
     private readonly AppDbContext _db;
+    private readonly IConfiguration _config;
 
-    public BackupController(AppDbContext db) => _db = db;
+    public BackupController(AppDbContext db, IConfiguration config)
+    {
+        _db = db;
+        _config = config;
+    }
 
     /// <summary>
     /// Downloads a backup as a ZIP containing CSV files for all tables.
@@ -100,4 +105,124 @@ public class BackupController : BaseApiController
 
     private static string Escape(string? value) =>
         value?.Replace("\"", "\"\"") ?? "";
+
+    // ───────────────────── Database-level Export ─────────────────────
+
+    /// <summary>
+    /// Downloads the SQLite database file directly for transfer to another device.
+    /// </summary>
+    [HttpGet("export-db")]
+    public async Task<IActionResult> ExportDatabase()
+    {
+        var dbPath = GetDatabasePath();
+        if (dbPath == null || !System.IO.File.Exists(dbPath))
+            return NotFound("Database file not found.");
+
+        // Ensure all pending changes are flushed
+        await _db.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE)");
+
+        var timestamp = DateTime.Now.ToString("yyyy-MM-dd_HHmmss");
+        var fileName = $"copralogbook_db_{timestamp}.zip";
+
+        using var memoryStream = new MemoryStream();
+        using (var archive = new ZipArchive(memoryStream, ZipArchiveMode.Create, true))
+        {
+            archive.CreateEntryFromFile(dbPath, "copralogbook.db", CompressionLevel.Optimal);
+        }
+
+        memoryStream.Position = 0;
+        return File(memoryStream.ToArray(), "application/zip", fileName);
+    }
+
+    /// <summary>
+    /// Imports a database backup ZIP (containing copralogbook.db) to replace current data.
+    /// </summary>
+    [HttpPost("import-db")]
+    public async Task<IActionResult> ImportDatabase(IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest("No file uploaded.");
+
+        if (!file.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            return BadRequest("File must be a .zip archive.");
+
+        // Size limit: 100MB
+        if (file.Length > 100 * 1024 * 1024)
+            return BadRequest("File too large. Maximum 100MB.");
+
+        var dbPath = GetDatabasePath();
+        if (dbPath == null)
+            return BadRequest("Could not determine database path.");
+
+        // Extract and validate the ZIP
+        using var zipStream = new MemoryStream();
+        await file.CopyToAsync(zipStream);
+        zipStream.Position = 0;
+
+        byte[]? dbBytes = null;
+        using (var archive = new ZipArchive(zipStream, ZipArchiveMode.Read))
+        {
+            var dbEntry = archive.GetEntry("copralogbook.db");
+            if (dbEntry == null)
+                return BadRequest("ZIP does not contain 'copralogbook.db'.");
+
+            using var entryStream = dbEntry.Open();
+            using var ms = new MemoryStream();
+            await entryStream.CopyToAsync(ms);
+            dbBytes = ms.ToArray();
+        }
+
+        // Validate it's a valid SQLite file (header: "SQLite format 3\0")
+        if (dbBytes.Length < 16 || Encoding.ASCII.GetString(dbBytes, 0, 15) != "SQLite format 3")
+            return BadRequest("Invalid database file.");
+
+        // Close current connection, replace the file, then it'll reconnect
+        await _db.Database.CloseConnectionAsync();
+
+        // Create backup of current DB before replacing
+        var backupPath = dbPath + ".bak";
+        if (System.IO.File.Exists(dbPath))
+            System.IO.File.Copy(dbPath, backupPath, overwrite: true);
+
+        try
+        {
+            // Remove WAL/SHM files if they exist
+            var walPath = dbPath + "-wal";
+            var shmPath = dbPath + "-shm";
+            if (System.IO.File.Exists(walPath)) System.IO.File.Delete(walPath);
+            if (System.IO.File.Exists(shmPath)) System.IO.File.Delete(shmPath);
+
+            await System.IO.File.WriteAllBytesAsync(dbPath, dbBytes);
+
+            // Verify the new database is accessible
+            await _db.Database.OpenConnectionAsync();
+            await _db.Database.ExecuteSqlRawAsync("SELECT 1");
+
+            return Ok(new { message = "Database imported successfully. Please restart the application." });
+        }
+        catch
+        {
+            // Restore backup on failure
+            if (System.IO.File.Exists(backupPath))
+                System.IO.File.Copy(backupPath, dbPath, overwrite: true);
+
+            return StatusCode(500, "Import failed. Previous database has been restored.");
+        }
+    }
+
+    private string? GetDatabasePath()
+    {
+        var connStr = _config.GetConnectionString("DefaultConnection");
+        if (connStr == null) return null;
+
+        const string prefix = "Data Source=";
+        var idx = connStr.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
+        if (idx < 0) return null;
+
+        var path = connStr[(idx + prefix.Length)..].Trim();
+        if (!Path.IsPathRooted(path))
+            path = Path.Combine(AppContext.BaseDirectory, path);
+
+        return path;
+    }
 }

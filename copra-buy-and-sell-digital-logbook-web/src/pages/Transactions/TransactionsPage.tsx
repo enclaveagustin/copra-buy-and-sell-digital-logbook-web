@@ -21,7 +21,8 @@ import {
   Divider,
 } from 'antd';
 import { PlusOutlined, EyeOutlined, ShoppingCartOutlined, DollarOutlined, DownloadOutlined, FilterOutlined, PrinterOutlined, EditOutlined, MinusCircleOutlined } from '@ant-design/icons';
-import { transactionsApi, sellersApi, priceHistoryApi } from '../../services/endpoints';
+import { transactionsApi, sellersApi, priceHistoryApi, creditsApi, paymentsApi } from '../../services/endpoints';
+import type { Credit, CreatePaymentRequest } from '../../types';
 import type { Transaction, Seller, CreateTransactionRequest, UpdateTransactionRequest, CreateSellerRequest, SackEntry } from '../../types';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
@@ -70,6 +71,10 @@ export default function TransactionsPage() {
   const [editForm] = Form.useForm();
   const [selectedSellerBalance, setSelectedSellerBalance] = useState<number | null>(null);
   const [selectedSellerTotalSales, setSelectedSellerTotalSales] = useState<number | null>(null);
+  const [sellerCredits, setSellerCredits] = useState<Credit[]>([]);
+  const [payCredit, setPayCredit] = useState(false);
+  const [selectedCreditId, setSelectedCreditId] = useState<string | null>(null);
+  const [payAmount, setPayAmount] = useState<number | null>(null);
 
   const fetchSellers = useCallback(async () => {
     try {
@@ -103,6 +108,10 @@ export default function TransactionsPage() {
     setSackRows([{ sacks: null, weightKg: null }]);
     setSelectedSellerBalance(null);
     setSelectedSellerTotalSales(null);
+    setSellerCredits([]);
+    setPayCredit(false);
+    setSelectedCreditId(null);
+    setPayAmount(null);
     setModalOpen(true);
   };
 
@@ -161,6 +170,22 @@ export default function TransactionsPage() {
     try {
       const { data } = await transactionsApi.create(req);
       message.success(`Purchase created: ₱${data.totalAmount.toFixed(2)}`);
+
+      // Process C.A. payment if selected
+      if (payCredit && selectedCreditId && payAmount && payAmount > 0) {
+        try {
+          const payReq: CreatePaymentRequest = {
+            creditId: selectedCreditId,
+            paymentDate: values.date.format('YYYY-MM-DD'),
+            amountPaid: payAmount,
+          };
+          await paymentsApi.create(payReq);
+          message.success(`C.A. payment of ₱${payAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })} recorded`);
+        } catch {
+          message.warning('Purchase created but C.A. payment failed. Please record payment separately.');
+        }
+      }
+
       setModalOpen(false);
       setSelectedTxnId(data.id);
       setSignatureModalOpen(true);
@@ -605,9 +630,17 @@ export default function TransactionsPage() {
               onChange={(sellerId: string) => {
                 setSelectedSellerBalance(null);
                 setSelectedSellerTotalSales(null);
+                setSellerCredits([]);
+                setPayCredit(false);
+                setSelectedCreditId(null);
+                setPayAmount(null);
                 sellersApi.getProfile(sellerId).then(p => {
                   setSelectedSellerBalance(p.outstandingBalance);
                   setSelectedSellerTotalSales(p.totalAmountEarned);
+                }).catch(() => {});
+                creditsApi.getAll(undefined, sellerId).then(credits => {
+                  const unpaid = credits.filter((c: Credit) => c.status !== 'Paid');
+                  setSellerCredits(unpaid);
                 }).catch(() => {});
               }}
               dropdownRender={(menu) => (
@@ -774,6 +807,44 @@ export default function TransactionsPage() {
                 <InputNumber min={0.01} precision={2} style={{ width: '100%', borderRadius: 8 }} placeholder="Amount to borrow" />
               </Form.Item>
             </>
+          )}
+
+          {/* Pay Existing C.A. */}
+          {sellerCredits.length > 0 && (
+            <Card size="small" style={{ marginBottom: 12, background: '#f0fdf4', borderColor: '#bbf7d0' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: payCredit ? 12 : 0 }}>
+                <Text strong style={{ color: '#166534' }}>💳 Pay Existing C.A.?</Text>
+                <Switch checked={payCredit} onChange={(checked) => { setPayCredit(checked); if (!checked) { setSelectedCreditId(null); setPayAmount(null); } }} />
+              </div>
+              {payCredit && (
+                <>
+                  <Form.Item label="Select Credit" style={{ marginBottom: 8 }}>
+                    <Select
+                      placeholder="Select credit to pay"
+                      value={selectedCreditId}
+                      onChange={(v) => { setSelectedCreditId(v); setPayAmount(null); }}
+                      options={sellerCredits.map(c => ({
+                        value: c.id,
+                        label: `₱${c.balanceRemaining.toLocaleString('en-PH', { minimumFractionDigits: 2 })} remaining (borrowed ₱${c.amountBorrowed.toLocaleString('en-PH', { minimumFractionDigits: 2 })})`,
+                      }))}
+                    />
+                  </Form.Item>
+                  {selectedCreditId && (
+                    <Form.Item label="Payment Amount (₱)" style={{ marginBottom: 0 }}>
+                      <InputNumber
+                        min={0.01}
+                        max={sellerCredits.find(c => c.id === selectedCreditId)?.balanceRemaining}
+                        precision={2}
+                        style={{ width: '100%', borderRadius: 8 }}
+                        placeholder="Amount to deduct from C.A."
+                        value={payAmount}
+                        onChange={(v) => setPayAmount(v)}
+                      />
+                    </Form.Item>
+                  )}
+                </>
+              )}
+            </Card>
           )}
 
           <Form.Item name="notes" label="Notes (optional)">

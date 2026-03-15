@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { Typography, Card, Space, Button, message, Row, Col, DatePicker, Spin } from 'antd';
-import { FilePdfOutlined, FileExcelOutlined, ShoppingCartOutlined, CreditCardOutlined, BarChartOutlined, CalendarOutlined } from '@ant-design/icons';
+import { useState, useRef } from 'react';
+import { Typography, Card, Space, Button, message, Row, Col, DatePicker, Spin, Divider, Modal } from 'antd';
+import { FilePdfOutlined, FileExcelOutlined, ShoppingCartOutlined, CreditCardOutlined, BarChartOutlined, CalendarOutlined, DownloadOutlined, UploadOutlined, SwapOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
 import api from '../../services/api';
+import { backupApi } from '../../services/endpoints';
 import dayjs, { type Dayjs } from 'dayjs';
 
 const { Title, Text, Paragraph } = Typography;
@@ -10,6 +11,9 @@ const { RangePicker } = DatePicker;
 export default function ReportsPage() {
   const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Quick date range presets
   const setPreset = (preset: 'today' | 'week' | 'month' | 'year') => {
@@ -148,6 +152,128 @@ export default function ReportsPage() {
             </Col>
           );
         })}
+      </Row>
+
+      {/* ─── Data Transfer Section ─── */}
+      <Divider />
+      <div className="page-header-wrap" style={{ marginBottom: 16 }}>
+        <div>
+          <Title level={5} style={{ margin: 0 }}>
+            <SwapOutlined style={{ marginRight: 8, color: '#6366f1' }} />
+            Data Transfer
+          </Title>
+          <Text type="secondary">Export or import database between Computer and Tablet</Text>
+        </div>
+      </div>
+      <Row gutter={[20, 20]}>
+        <Col xs={24} md={12}>
+          <Card className="report-card" styles={{ body: { padding: 24 } }}>
+            <div style={{ textAlign: 'center' }}>
+              <DownloadOutlined style={{ fontSize: 36, color: '#059669', marginBottom: 12 }} />
+              <Title level={5}>Export Database</Title>
+              <Paragraph type="secondary">
+                Download the full database as a ZIP file. Transfer this file to another device to sync data.
+              </Paragraph>
+              <Space direction="vertical">
+                <Button
+                  type="primary"
+                  icon={exporting ? <Spin size="small" /> : <DownloadOutlined />}
+                  onClick={async () => {
+                    setExporting(true);
+                    try {
+                      await backupApi.exportDb();
+                      message.success('Database exported successfully');
+                    } catch {
+                      message.error('Failed to export database');
+                    } finally {
+                      setExporting(false);
+                    }
+                  }}
+                  disabled={exporting}
+                  className="gradient-btn-submit"
+                >
+                  Export Database
+                </Button>
+                <Button
+                  icon={<DownloadOutlined />}
+                  onClick={async () => {
+                    try {
+                      await backupApi.download();
+                      message.success('CSV backup downloaded');
+                    } catch {
+                      message.error('Failed to download CSV backup');
+                    }
+                  }}
+                  className="btn-rounded-sm"
+                >
+                  Export as CSV
+                </Button>
+              </Space>
+            </div>
+          </Card>
+        </Col>
+        <Col xs={24} md={12}>
+          <Card className="report-card" styles={{ body: { padding: 24 } }}>
+            <div style={{ textAlign: 'center' }}>
+              <UploadOutlined style={{ fontSize: 36, color: '#dc2626', marginBottom: 12 }} />
+              <Title level={5}>Import Database</Title>
+              <Paragraph type="secondary">
+                Upload a database ZIP file from another device. This will <Text strong type="danger">replace all current data</Text>.
+              </Paragraph>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".zip"
+                aria-label="Import database file"
+                style={{ display: 'none' }}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  // Reset input so same file can trigger onChange again
+                  e.target.value = '';
+
+                  Modal.confirm({
+                    title: 'Import Database',
+                    icon: <ExclamationCircleOutlined />,
+                    content: (
+                      <div>
+                        <p>You are about to import: <strong>{file.name}</strong></p>
+                        <p style={{ color: '#dc2626' }}>⚠ This will replace ALL current data. A backup of the current database will be saved automatically.</p>
+                        <p>Are you sure you want to continue?</p>
+                      </div>
+                    ),
+                    okText: 'Yes, Import',
+                    okType: 'danger',
+                    cancelText: 'Cancel',
+                    onOk: async () => {
+                      setImporting(true);
+                      try {
+                        const result = await backupApi.importDb(file);
+                        message.success(result.message);
+                        // Reload the page after successful import
+                        setTimeout(() => window.location.reload(), 2000);
+                      } catch (err: unknown) {
+                        const error = err as { response?: { data?: string } };
+                        message.error(error.response?.data || 'Failed to import database');
+                      } finally {
+                        setImporting(false);
+                      }
+                    },
+                  });
+                }}
+              />
+              <Button
+                danger
+                icon={importing ? <Spin size="small" /> : <UploadOutlined />}
+                onClick={() => fileInputRef.current?.click()}
+                disabled={importing}
+                className="btn-rounded-sm"
+              >
+                Import Database
+              </Button>
+            </div>
+          </Card>
+        </Col>
       </Row>
     </div>
   );
