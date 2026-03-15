@@ -345,6 +345,9 @@ export default function TransactionsPage() {
                 <span class="calc-value deduction">−₱${sellerOutstandingCA.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
               </div>
               <div class="divider-light"></div>
+              <div style="text-align:center;font-size:11px;color:#666;margin:4px 0;">
+                ₱${sellerTotalSales.toLocaleString('en-PH', { minimumFractionDigits: 2 })} − ₱${sellerOutstandingCA.toLocaleString('en-PH', { minimumFractionDigits: 2 })} = ₱${netPayout.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+              </div>
               <div class="calc-row">
                 <span class="calc-label">Net Payout:</span>
                 <span class="calc-value ${netPayout >= 0 ? 'payout' : 'deduction'}">₱${netPayout.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
