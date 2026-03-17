@@ -75,6 +75,11 @@ export default function TransactionsPage() {
   const [payCredit, setPayCredit] = useState(false);
   const [selectedCreditId, setSelectedCreditId] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState<number | null>(null);
+  const [receiptModalOpen, setReceiptModalOpen] = useState(false);
+  const [receiptTxn, setReceiptTxn] = useState<Transaction | null>(null);
+  const [receiptTotalSales, setReceiptTotalSales] = useState(0);
+  const [receiptCABalance, setReceiptCABalance] = useState(0);
+  const [receiptDeduction, setReceiptDeduction] = useState<number>(0);
 
   const fetchSellers = useCallback(async () => {
     try {
@@ -341,17 +346,23 @@ export default function TransactionsPage() {
     printWindow.document.close();
   };
 
-  const printReceipt = async (txn: Transaction) => {
-    // Fetch seller profile for C.A. and total sales data
-    let sellerTotalSales = 0;
-    let sellerOutstandingCA = 0;
+  const openReceiptModal = async (txn: Transaction) => {
+    setReceiptTxn(txn);
+    let totalSales = 0;
+    let outstandingCA = 0;
     try {
       const profile = await sellersApi.getProfile(txn.sellerId);
-      sellerTotalSales = profile.totalAmountEarned;
-      sellerOutstandingCA = profile.outstandingBalance;
+      totalSales = profile.totalAmountEarned;
+      outstandingCA = profile.outstandingBalance;
     } catch { /* proceed without seller data */ }
+    setReceiptTotalSales(totalSales);
+    setReceiptCABalance(outstandingCA);
+    setReceiptDeduction(outstandingCA);
+    setReceiptModalOpen(true);
+  };
 
-    const netPayout = sellerTotalSales - sellerOutstandingCA;
+  const printReceiptWithDeduction = (txn: Transaction, totalSales: number, deductionAmount: number) => {
+    const netPayout = totalSales - deductionAmount;
 
     const printWindow = window.open('', '_blank', 'width=500,height=700');
     if (!printWindow) {
@@ -466,21 +477,21 @@ export default function TransactionsPage() {
         ${txn.hasCredit ? '<div style="text-align:center;color:#dc2626;font-weight:bold;margin-bottom:6px;font-size:12px;">* C.A. / Utang Deducted *</div>' : ''}
         ${txn.notes ? `<div class="calc-row"><span class="calc-label">Notes:</span><span class="calc-value">${txn.notes}</span></div>` : ''}
 
-        ${sellerTotalSales > 0 || sellerOutstandingCA > 0 ? `
+        ${totalSales > 0 || deductionAmount > 0 ? `
           <div class="divider"></div>
           <div class="section">
             <div class="calc-row">
               <span class="calc-label">Total Sales:</span>
-              <span class="calc-value">₱${sellerTotalSales.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+              <span class="calc-value">₱${totalSales.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
             </div>
-            ${sellerOutstandingCA > 0 ? `
+            ${deductionAmount > 0 ? `
               <div class="calc-row">
-                <span class="calc-label">C.A. Balance:</span>
-                <span class="calc-value deduction">−₱${sellerOutstandingCA.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
+                <span class="calc-label">C.A. Deduction:</span>
+                <span class="calc-value deduction">−₱${deductionAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>
               </div>
               <div class="divider-light"></div>
               <div style="text-align:center;font-size:11px;color:#666;margin:4px 0;">
-                ₱${sellerTotalSales.toLocaleString('en-PH', { minimumFractionDigits: 2 })} − ₱${sellerOutstandingCA.toLocaleString('en-PH', { minimumFractionDigits: 2 })} = ₱${netPayout.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                ₱${totalSales.toLocaleString('en-PH', { minimumFractionDigits: 2 })} − ₱${deductionAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })} = ₱${netPayout.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
               </div>
               <div class="calc-row">
                 <span class="calc-label">Net Payout:</span>
@@ -593,7 +604,7 @@ export default function TransactionsPage() {
             <Button
               type="text"
               icon={<PrinterOutlined />}
-              onClick={() => printReceipt(record)}
+              onClick={() => openReceiptModal(record)}
             />
           </Tooltip>
           <Button
@@ -1020,6 +1031,64 @@ export default function TransactionsPage() {
               </Space>
             </Form.Item>
           </Form>
+        )}
+      </Modal>
+
+      {/* Receipt Deduction Modal */}
+      <Modal
+        title="Print Receipt"
+        open={receiptModalOpen}
+        onCancel={() => setReceiptModalOpen(false)}
+        footer={[
+          <Button key="cancel" onClick={() => setReceiptModalOpen(false)}>Cancel</Button>,
+          <Button key="print" type="primary" icon={<PrinterOutlined />} onClick={() => {
+            if (receiptTxn) {
+              printReceiptWithDeduction(receiptTxn, receiptTotalSales, receiptDeduction);
+              setReceiptModalOpen(false);
+            }
+          }}>Print Receipt</Button>,
+        ]}
+      >
+        {receiptTxn && (
+          <div>
+            <Row gutter={[16, 12]}>
+              <Col span={12}>
+                <Text type="secondary">Seller</Text>
+                <div><Text strong>{receiptTxn.sellerName}</Text></div>
+              </Col>
+              <Col span={12}>
+                <Text type="secondary">Total Sales</Text>
+                <div><Text strong>₱{receiptTotalSales.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text></div>
+              </Col>
+              <Col span={12}>
+                <Text type="secondary">Outstanding C.A. Balance</Text>
+                <div><Text strong style={{ color: receiptCABalance > 0 ? '#ff4d4f' : undefined }}>₱{receiptCABalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text></div>
+              </Col>
+              <Col span={12}>
+                <Text type="secondary">C.A. Deduction</Text>
+                <div>
+                  <InputNumber
+                    style={{ width: '100%' }}
+                    min={0}
+                    max={Math.min(receiptCABalance, receiptTotalSales)}
+                    value={receiptDeduction}
+                    onChange={(val) => setReceiptDeduction(val ?? 0)}
+                    formatter={(value) => `₱ ${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                    parser={(value) => Number(value?.replace(/₱\s?|(,*)/g, '') || 0)}
+                  />
+                </div>
+              </Col>
+            </Row>
+            <Divider />
+            <div style={{ textAlign: 'center' }}>
+              <Text type="secondary">Net Payout</Text>
+              <div>
+                <Text strong style={{ fontSize: 24, color: '#6366f1' }}>
+                  ₱{(receiptTotalSales - receiptDeduction).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </Text>
+              </div>
+            </div>
+          </div>
         )}
       </Modal>
 
