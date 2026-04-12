@@ -230,8 +230,23 @@ export default function SellersPage() {
             { key: 'Seller', label: `Sellers (${sellerCount})` },
             { key: 'Koprasero', label: `Koprasero (${kopraseroCount})` },
           ]}
-          style={{ marginBottom: 16 }}
+          style={{ marginBottom: 0 }}
         />
+        {uniqueAreas.length > 0 && (
+          <Tabs
+            activeKey={areaFilter || 'all-areas'}
+            onChange={(key) => setAreaFilter(key === 'all-areas' ? undefined : key)}
+            size="small"
+            style={{ marginBottom: 12 }}
+            items={[
+              { key: 'all-areas', label: 'All Areas' },
+              ...uniqueAreas.map(a => ({
+                key: a,
+                label: `${a} (${sellers.filter(s => s.areaName === a && (typeFilter ? s.type === typeFilter : true)).length})`,
+              })),
+            ]}
+          />
+        )}
         <Space style={{ marginBottom: 12 }} wrap>
           <Input
             placeholder="Search by name..."
@@ -242,20 +257,6 @@ export default function SellersPage() {
             allowClear
             style={{ width: 220 }}
           />
-          {uniqueAreas.length > 0 && (
-            <Select
-              placeholder="Filter by area"
-              allowClear
-              style={{ width: 180 }}
-              value={areaFilter}
-              onChange={setAreaFilter}
-              showSearch
-              filterOption={(input, option) =>
-                (option?.label ?? '').toString().toLowerCase().includes(input.toLowerCase())
-              }
-              options={uniqueAreas.map(a => ({ value: a, label: a }))}
-            />
-          )}
         </Space>
         <Table
           rowKey="id"

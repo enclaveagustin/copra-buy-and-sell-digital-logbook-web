@@ -833,31 +833,36 @@ export default function CreditsPage() {
       >
         {(() => {
           const selected = filteredCredits.filter(c => selectedCreditIds.includes(c.id));
-          const total = selected.reduce((s, c) => s + c.balanceRemaining, 0);
+          // Sum principals only — interest will be calculated fresh once on the combined total
+          const totalPrincipal = selected.reduce((s, c) => s + c.amountBorrowed, 0);
           const latestDate = selected.reduce((latest, c) =>
             dayjs(c.dateIssued).isAfter(dayjs(latest)) ? c.dateIssued : latest,
             selected[0]?.dateIssued ?? ''
           );
+          const estimated10Pct = totalPrincipal * 0.10;
           return (
             <div>
               <Alert
                 type="info"
                 showIcon
                 style={{ marginBottom: 12 }}
-                message="The selected unpaid balances will be merged into one new financing entry using the latest date."
+                message="Debts are combined first, then 10% (or 20%) interest is applied once on the total — not individually per entry."
               />
               {selected.map(c => (
                 <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid #f0f0f0' }}>
-                  <Text>{c.sellerName} — {dayjs(c.dateIssued).format(DATE_FORMAT)}</Text>
-                  <Text strong type="danger">₱{c.balanceRemaining.toFixed(2)}</Text>
+                  <Text>{dayjs(c.dateIssued).format(DATE_FORMAT)} — ₱{c.amountBorrowed.toFixed(2)} principal</Text>
+                  <Text type="secondary" style={{ fontSize: 12 }}>bal: ₱{c.balanceRemaining.toFixed(2)}</Text>
                 </div>
               ))}
               <Divider />
-              <Row>
+              <Row gutter={[0, 4]}>
                 <Col span={12}><Text type="secondary">New Date Issued:</Text><div><Text strong>{dayjs(latestDate).format(DATE_FORMAT)}</Text></div></Col>
                 <Col span={12} style={{ textAlign: 'right' }}>
-                  <Text type="secondary">Consolidated Total:</Text>
-                  <div><Text strong style={{ fontSize: 18, color: '#6366f1' }}>₱{total.toFixed(2)}</Text></div>
+                  <Text type="secondary">Combined Principal:</Text>
+                  <div><Text strong style={{ fontSize: 18, color: '#6366f1' }}>₱{totalPrincipal.toFixed(2)}</Text></div>
+                </Col>
+                <Col span={24} style={{ textAlign: 'right' }}>
+                  <Text type="secondary" style={{ fontSize: 12 }}>+ 10% interest = ₱{(totalPrincipal + estimated10Pct).toFixed(2)} total due</Text>
                 </Col>
               </Row>
             </div>

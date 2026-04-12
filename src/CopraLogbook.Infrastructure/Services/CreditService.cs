@@ -228,18 +228,24 @@ public class CreditService : ICreditService
             throw new BusinessRuleException("Only unpaid or partially paid credits can be consolidated.");
 
         var now = DateTime.UtcNow;
-        decimal totalConsolidated = 0m;
+        decimal totalPrincipal = 0m;
 
-        // Pay off each old credit and sum up balances
+        // Sum up the original principal (AmountBorrowed) of each credit.
+        // Interest will be applied once on the consolidated total — not per individual entry.
         foreach (var credit in credits)
         {
             credit.ComputeInterest(now);
-            var totalPaid = credit.Payments.Sum(p => p.AmountPaid);
-            var balanceRemaining = Math.Round(credit.TotalWithInterest - totalPaid, 2);
+            var alreadyPaid = credit.Payments.Sum(p => p.AmountPaid);
+            // Remaining principal contribution: original amount minus any partial payments toward principal
+            // Use outstanding balance but subtract existing interest to get back to principal owed
+            var interestAlreadyApplied = credit.InterestAmount;
+            var totalPaidMinusInterest = Math.Max(alreadyPaid - interestAlreadyApplied, 0m);
+            var principalRemaining = Math.Max(credit.AmountBorrowed - totalPaidMinusInterest, 0m);
+            totalPrincipal += Math.Round(principalRemaining, 2);
 
-            totalConsolidated += balanceRemaining;
-
-            // Create a consolidation payment to zero out this credit
+            // Zero out this credit with a consolidation payment
+            var totalWithInterest = credit.TotalWithInterest;
+            var balanceRemaining = Math.Round(totalWithInterest - alreadyPaid, 2);
             var payment = new CopraLogbook.Domain.Entities.Payment
             {
                 CreditId = credit.Id,
@@ -261,7 +267,7 @@ public class CreditService : ICreditService
             SellerId = sellerId,
             TransactionId = null,
             DateIssued = latestDate,
-            AmountBorrowed = totalConsolidated,
+            AmountBorrowed = totalPrincipal,
             Remarks = string.IsNullOrWhiteSpace(request.Remarks)
                 ? $"Consolidated from {credits.Count} credit entries"
                 : request.Remarks,
