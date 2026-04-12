@@ -174,6 +174,51 @@ try
     // Fallback to index.html for SPA routing (must be after MapControllers)
     app.MapFallbackToFile("index.html");
 
+    // ── Auto-backup database on startup ──
+    {
+        var connString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "";
+        // Extract the file path from "Data Source=copralogbook.db" (or absolute path)
+        var dbFilePath = connString
+            .Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(part => part.Trim())
+            .Where(part => part.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase))
+            .Select(part => part["Data Source=".Length..])
+            .FirstOrDefault();
+
+        if (!string.IsNullOrWhiteSpace(dbFilePath))
+        {
+            if (!Path.IsPathRooted(dbFilePath))
+                dbFilePath = Path.Combine(contentRoot ?? AppContext.BaseDirectory, dbFilePath);
+
+            if (File.Exists(dbFilePath))
+            {
+                try
+                {
+                    var backupDir  = Path.Combine(Path.GetDirectoryName(dbFilePath)!, "backups");
+                    Directory.CreateDirectory(backupDir);
+
+                    // Keep one backup per day; overwrite if already backed up today
+                    var stamp      = DateTime.Now.ToString("yyyy-MM-dd");
+                    var backupPath = Path.Combine(backupDir, $"copralogbook_{stamp}.db");
+                    File.Copy(dbFilePath, backupPath, overwrite: true);
+
+                    // Prune backups older than 30 days
+                    foreach (var old in Directory.GetFiles(backupDir, "copralogbook_*.db")
+                        .Where(f => File.GetLastWriteTime(f) < DateTime.Now.AddDays(-30)))
+                    {
+                        File.Delete(old);
+                    }
+
+                    Log.Information("Database backed up to {BackupPath}", backupPath);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "Could not create database backup — continuing startup");
+                }
+            }
+        }
+    }
+
     // ── Auto-migrate & seed ──
     using (var scope = app.Services.CreateScope())
     {
