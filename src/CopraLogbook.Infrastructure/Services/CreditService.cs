@@ -29,7 +29,10 @@ public class CreditService : ICreditService
             query = query.Where(c => c.IsFinancing == isFinancing.Value);
 
         if (!string.IsNullOrWhiteSpace(request.Search))
-            query = query.Where(c => c.Seller!.FullName.Contains(request.Search));
+        {
+            var searchLower = request.Search.ToLower();
+            query = query.Where(c => c.Seller!.FullName.ToLower().Contains(searchLower));
+        }
 
         var total = await query.CountAsync();
         var items = await query
@@ -184,6 +187,93 @@ public class CreditService : ICreditService
         await _db.SaveChangesAsync();
 
         return MapToResponse(credit);
+    }
+
+    public async Task DeleteAsync(Guid id)
+    {
+        var credit = await _db.Credits
+            .Include(c => c.Payments)
+            .FirstOrDefaultAsync(c => c.Id == id)
+            ?? throw new EntityNotFoundException("Credit", id);
+
+        if (!credit.IsFinancing)
+            throw new BusinessRuleException("Only standalone financing entries can be deleted.");
+
+        if (credit.Payments.Count > 0)
+            throw new BusinessRuleException("Cannot delete a financing entry that already has payments recorded.");
+
+        credit.IsDeleted = true;
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task<CreditResponse> ConsolidateAsync(ConsolidateCreditsRequest request, Guid userId)
+    {
+        if (request.CreditIds == null || request.CreditIds.Count < 2)
+            throw new BusinessRuleException("Select at least 2 credits to consolidate.");
+
+        var credits = await _db.Credits
+            .Include(c => c.Seller)
+            .Include(c => c.Payments)
+            .Where(c => request.CreditIds.Contains(c.Id))
+            .ToListAsync();
+
+        if (credits.Count != request.CreditIds.Count)
+            throw new BusinessRuleException("One or more selected credits were not found.");
+
+        var sellerId = credits[0].SellerId;
+        if (credits.Any(c => c.SellerId != sellerId))
+            throw new BusinessRuleException("All selected credits must belong to the same seller.");
+
+        if (credits.Any(c => c.Status == CreditStatus.Paid))
+            throw new BusinessRuleException("Only unpaid or partially paid credits can be consolidated.");
+
+        var now = DateTime.UtcNow;
+        decimal totalConsolidated = 0m;
+
+        // Pay off each old credit and sum up balances
+        foreach (var credit in credits)
+        {
+            credit.ComputeInterest(now);
+            var totalPaid = credit.Payments.Sum(p => p.AmountPaid);
+            var balanceRemaining = Math.Round(credit.TotalWithInterest - totalPaid, 2);
+
+            totalConsolidated += balanceRemaining;
+
+            // Create a consolidation payment to zero out this credit
+            var payment = new CopraLogbook.Domain.Entities.Payment
+            {
+                CreditId = credit.Id,
+                PaymentDate = now,
+                AmountPaid = balanceRemaining,
+                BalanceRemaining = 0m,
+                CreatedBy = userId,
+            };
+            _db.Payments.Add(payment);
+            credit.Status = CreditStatus.Paid;
+        }
+
+        // Use the latest DateIssued as the new credit's issue date
+        var latestDate = credits.Max(c => c.DateIssued);
+        var seller = credits[0].Seller!;
+
+        var consolidated = new CopraLogbook.Domain.Entities.Credit
+        {
+            SellerId = sellerId,
+            TransactionId = null,
+            DateIssued = latestDate,
+            AmountBorrowed = totalConsolidated,
+            Remarks = string.IsNullOrWhiteSpace(request.Remarks)
+                ? $"Consolidated from {credits.Count} credit entries"
+                : request.Remarks,
+            IsFinancing = true,
+            CreatedBy = userId,
+        };
+        consolidated.ComputeInterest(now);
+        _db.Credits.Add(consolidated);
+
+        await _db.SaveChangesAsync();
+
+        return MapToResponse(consolidated);
     }
 
     /// <summary>

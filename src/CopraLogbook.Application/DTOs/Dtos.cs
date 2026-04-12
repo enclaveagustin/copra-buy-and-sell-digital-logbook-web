@@ -39,6 +39,7 @@ public record TransactionResponse(
 public record CreateCreditRequest(Guid SellerId, Guid? TransactionId, DateTime DateIssued, decimal AmountBorrowed, string? Remarks, bool IsFinancing = false);
 public record CreateFinancingRequest(Guid SellerId, DateTime DateIssued, decimal AmountBorrowed, string? Remarks);  // Standalone loan
 public record UpdateCreditRequest(DateTime DateIssued, decimal AmountBorrowed, string? Remarks);
+public record ConsolidateCreditsRequest(List<Guid> CreditIds, string? Remarks);
 public record CreditResponse(
     Guid Id, Guid SellerId, Guid? TransactionId, string SellerName,
     DateTime DateIssued, decimal AmountBorrowed, decimal InterestRate, decimal InterestAmount,

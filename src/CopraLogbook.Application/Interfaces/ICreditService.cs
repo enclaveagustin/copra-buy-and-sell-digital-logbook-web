@@ -10,4 +10,6 @@ public interface ICreditService
     Task<CreditResponse> CreateAsync(CreateCreditRequest request, Guid userId);
     Task<CreditResponse> CreateFinancingAsync(CreateFinancingRequest request, Guid userId);
     Task<CreditResponse> UpdateAsync(Guid id, UpdateCreditRequest request);
+    Task DeleteAsync(Guid id);
+    Task<CreditResponse> ConsolidateAsync(ConsolidateCreditsRequest request, Guid userId);
 }

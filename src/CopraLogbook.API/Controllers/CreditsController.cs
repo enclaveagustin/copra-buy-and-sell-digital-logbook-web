@@ -44,4 +44,18 @@ public class CreditsController : BaseApiController
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<CreditResponse>> Update(Guid id, [FromBody] UpdateCreditRequest request)
         => Ok(await _creditService.UpdateAsync(id, request));
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        await _creditService.DeleteAsync(id);
+        return NoContent();
+    }
+
+    [HttpPost("consolidate")]
+    public async Task<ActionResult<CreditResponse>> Consolidate([FromBody] ConsolidateCreditsRequest request)
+    {
+        var result = await _creditService.ConsolidateAsync(request, GetCurrentUserId());
+        return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
+    }
 }

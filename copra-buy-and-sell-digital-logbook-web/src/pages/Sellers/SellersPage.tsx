@@ -40,6 +40,7 @@ export default function SellersPage() {
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string | undefined>(undefined);
+  const [areaFilter, setAreaFilter] = useState<string | undefined>(undefined);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Seller | null>(null);
   const [duplicateWarning, setDuplicateWarning] = useState<Seller[]>([]);
@@ -121,8 +122,10 @@ export default function SellersPage() {
     }
   };
 
-  const sellerCount = sellers.filter(s => s.type === 'Seller').length;
-  const kopraseroCount = sellers.filter(s => s.type === 'Koprasero').length;
+  const uniqueAreas = [...new Set(sellers.map(s => s.areaName).filter(Boolean))] as string[];
+  const displayedSellers = areaFilter ? sellers.filter(s => s.areaName === areaFilter) : sellers;
+  const sellerCount = displayedSellers.filter(s => s.type === 'Seller').length;
+  const kopraseroCount = displayedSellers.filter(s => s.type === 'Koprasero').length;
   const kopraseroList = sellers.filter(s => s.type === 'Koprasero');
 
   const columns: ColumnsType<Seller> = [
@@ -203,7 +206,7 @@ export default function SellersPage() {
       <Row gutter={16} className="section-gap">
         <Col xs={12} sm={8}>
           <Card styles={{ body: { padding: '16px 20px' } }} className="stat-card-indigo">
-            <Statistic title="Total" value={sellers.length} prefix={<TeamOutlined className="icon-indigo" />} />
+            <Statistic title="Total" value={displayedSellers.length} prefix={<TeamOutlined className="icon-indigo" />} />
           </Card>
         </Col>
         <Col xs={12} sm={8}>
@@ -223,24 +226,41 @@ export default function SellersPage() {
           activeKey={typeFilter || 'all'}
           onChange={(key) => setTypeFilter(key === 'all' ? undefined : key)}
           items={[
-            { key: 'all', label: `All (${sellers.length})` },
+            { key: 'all', label: `All (${displayedSellers.length})` },
             { key: 'Seller', label: `Sellers (${sellerCount})` },
             { key: 'Koprasero', label: `Koprasero (${kopraseroCount})` },
           ]}
           style={{ marginBottom: 16 }}
         />
-        <Input
-          placeholder="Search by name..."
-          prefix={<SearchOutlined className="text-muted-icon" />}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="search-input"
-          allowClear
-        />
+        <Space style={{ marginBottom: 12 }} wrap>
+          <Input
+            placeholder="Search by name..."
+            prefix={<SearchOutlined className="text-muted-icon" />}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="search-input"
+            allowClear
+            style={{ width: 220 }}
+          />
+          {uniqueAreas.length > 0 && (
+            <Select
+              placeholder="Filter by area"
+              allowClear
+              style={{ width: 180 }}
+              value={areaFilter}
+              onChange={setAreaFilter}
+              showSearch
+              filterOption={(input, option) =>
+                (option?.label ?? '').toString().toLowerCase().includes(input.toLowerCase())
+              }
+              options={uniqueAreas.map(a => ({ value: a, label: a }))}
+            />
+          )}
+        </Space>
         <Table
           rowKey="id"
           columns={columns}
-          dataSource={sellers}
+          dataSource={displayedSellers}
           loading={loading}
           pagination={{ pageSize: 10, showSizeChanger: true, showTotal: (t) => `${t} records` }}
         />

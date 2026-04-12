@@ -20,8 +20,11 @@ import {
   Tooltip,
   Tabs,
   Input,
+  Popconfirm,
+  Alert,
+  Divider,
 } from 'antd';
-import { DollarOutlined, EyeOutlined, WarningOutlined, DownloadOutlined, PlusOutlined, BankOutlined, EditOutlined, PrinterOutlined } from '@ant-design/icons';
+import { DollarOutlined, EyeOutlined, WarningOutlined, DownloadOutlined, PlusOutlined, BankOutlined, EditOutlined, PrinterOutlined, DeleteOutlined, CompressOutlined } from '@ant-design/icons';
 import { creditsApi, paymentsApi, sellersApi } from '../../services/endpoints';
 import type { Credit, Payment, CreatePaymentRequest, CreateFinancingRequest, UpdateCreditRequest, Seller } from '../../types';
 import type { ColumnsType } from 'antd/es/table';
@@ -54,6 +57,8 @@ export default function CreditsPage() {
   const [financingForm] = Form.useForm();
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editForm] = Form.useForm();
+  const [selectedCreditIds, setSelectedCreditIds] = useState<string[]>([]);
+  const [consolidateModalOpen, setConsolidateModalOpen] = useState(false);
 
   // Fetch sellers for the financing dropdown
   useEffect(() => {
@@ -108,6 +113,44 @@ export default function CreditsPage() {
     } catch (err: unknown) {
       const error = err as { response?: { data?: { detail?: string } } };
       message.error(error.response?.data?.detail || 'Failed to update credit');
+    }
+  };
+
+  const handleDeleteCredit = async (id: string) => {
+    try {
+      await creditsApi.delete(id);
+      message.success('Financing entry deleted');
+      fetchCredits();
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { detail?: string } } };
+      message.error(error.response?.data?.detail || 'Failed to delete entry');
+    }
+  };
+
+  const openConsolidateModal = () => {
+    if (selectedCreditIds.length < 2) {
+      message.warning('Select at least 2 credits to consolidate');
+      return;
+    }
+    const selectedCreditsData = filteredCredits.filter(c => selectedCreditIds.includes(c.id));
+    const uniqueSellers = new Set(selectedCreditsData.map(c => c.sellerId));
+    if (uniqueSellers.size > 1) {
+      message.error('All selected credits must belong to the same seller');
+      return;
+    }
+    setConsolidateModalOpen(true);
+  };
+
+  const handleConsolidate = async () => {
+    try {
+      await creditsApi.consolidate(selectedCreditIds as string[]);
+      message.success('Credits consolidated into a new entry');
+      setConsolidateModalOpen(false);
+      setSelectedCreditIds([]);
+      fetchCredits();
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { detail?: string } } };
+      message.error(error.response?.data?.detail || 'Failed to consolidate credits');
     }
   };
 
@@ -366,7 +409,7 @@ export default function CreditsPage() {
     {
       title: 'Actions',
       key: 'actions',
-      width: 160,
+      width: 200,
       render: (_, record) => (
         <Space>
           <Button type="link" icon={<EyeOutlined />} onClick={() => openDetail(record)}>
@@ -381,6 +424,17 @@ export default function CreditsPage() {
                 Pay
               </Button>
             </>
+          )}
+          {record.isFinancing && (
+            <Popconfirm
+              title="Delete this financing entry?"
+              description="This cannot be undone. Only entries with no payments can be deleted."
+              onConfirm={() => handleDeleteCredit(record.id)}
+              okText="Delete"
+              okButtonProps={{ danger: true }}
+            >
+              <Button type="link" danger icon={<DeleteOutlined />} />
+            </Popconfirm>
           )}
         </Space>
       ),
@@ -416,6 +470,11 @@ export default function CreditsPage() {
           <Button type="primary" icon={<PlusOutlined />} onClick={openFinancing} className="btn-rounded">
             Add Financing
           </Button>
+          {selectedCreditIds.length >= 2 && (
+            <Button icon={<CompressOutlined />} onClick={openConsolidateModal} className="btn-rounded">
+              Consolidate ({selectedCreditIds.length})
+            </Button>
+          )}
           <Tooltip title="Export credits to CSV">
             <Button icon={<DownloadOutlined />} onClick={handleExportCsv} className="btn-rounded">
               Export CSV
@@ -499,6 +558,11 @@ export default function CreditsPage() {
           columns={columns}
           dataSource={filteredCredits}
           loading={loading}
+          rowSelection={{
+            selectedRowKeys: selectedCreditIds,
+            onChange: (keys) => setSelectedCreditIds(keys as string[]),
+            getCheckboxProps: (record) => ({ disabled: record.status === 'Paid' }),
+          }}
           pagination={{ pageSize: 15, showSizeChanger: true, showTotal: (t) => `${t} credits` }}
           summary={(data) => {
             const totalBorrowed = data.reduce((s, r) => s + r.amountBorrowed, 0);
@@ -681,9 +745,12 @@ export default function CreditsPage() {
             rules={[{ required: true, message: 'Select a seller' }]}
           >
             <Select
-              showSearch
+            showSearch
               placeholder="Select seller"
               optionFilterProp="label"
+              filterOption={(input, option) =>
+                (option?.label ?? '').toString().toLowerCase().includes(input.toLowerCase())
+              }
               options={sellers.map((s) => ({ value: s.id, label: s.fullName }))}
             />
           </Form.Item>
@@ -751,6 +818,51 @@ export default function CreditsPage() {
             </Form.Item>
           </Form>
         )}
+      </Modal>
+
+      {/* Consolidate Credits Modal */}
+      <Modal
+        title={<><CompressOutlined style={{ marginRight: 8 }} />Consolidate Credits</>}
+        open={consolidateModalOpen}
+        onCancel={() => setConsolidateModalOpen(false)}
+        footer={[
+          <Button key="cancel" onClick={() => setConsolidateModalOpen(false)}>Cancel</Button>,
+          <Button key="confirm" type="primary" onClick={handleConsolidate}>Confirm Consolidation</Button>,
+        ]}
+        width={500}
+      >
+        {(() => {
+          const selected = filteredCredits.filter(c => selectedCreditIds.includes(c.id));
+          const total = selected.reduce((s, c) => s + c.balanceRemaining, 0);
+          const latestDate = selected.reduce((latest, c) =>
+            dayjs(c.dateIssued).isAfter(dayjs(latest)) ? c.dateIssued : latest,
+            selected[0]?.dateIssued ?? ''
+          );
+          return (
+            <div>
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginBottom: 12 }}
+                message="The selected unpaid balances will be merged into one new financing entry using the latest date."
+              />
+              {selected.map(c => (
+                <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid #f0f0f0' }}>
+                  <Text>{c.sellerName} — {dayjs(c.dateIssued).format(DATE_FORMAT)}</Text>
+                  <Text strong type="danger">₱{c.balanceRemaining.toFixed(2)}</Text>
+                </div>
+              ))}
+              <Divider />
+              <Row>
+                <Col span={12}><Text type="secondary">New Date Issued:</Text><div><Text strong>{dayjs(latestDate).format(DATE_FORMAT)}</Text></div></Col>
+                <Col span={12} style={{ textAlign: 'right' }}>
+                  <Text type="secondary">Consolidated Total:</Text>
+                  <div><Text strong style={{ fontSize: 18, color: '#6366f1' }}>₱{total.toFixed(2)}</Text></div>
+                </Col>
+              </Row>
+            </div>
+          );
+        })()}
       </Modal>
     </div>
   );

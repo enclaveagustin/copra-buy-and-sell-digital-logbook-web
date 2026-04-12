@@ -660,6 +660,9 @@ export default function TransactionsPage() {
             onChange={setSellerFilter}
             showSearch
             optionFilterProp="label"
+            filterOption={(input, option) =>
+              (option?.label ?? '').toString().toLowerCase().includes(input.toLowerCase())
+            }
             options={sellers.map((s) => ({ value: s.id, label: s.fullName }))}
           />
           {(dateRange || sellerFilter) && (
@@ -745,6 +748,9 @@ export default function TransactionsPage() {
               showSearch
               placeholder="Select or create seller"
               optionFilterProp="label"
+              filterOption={(input, option) =>
+                (option?.label ?? '').toString().toLowerCase().includes(input.toLowerCase())
+              }
               options={sellers.map((s) => ({ value: s.id, label: s.fullName }))}
               style={{ borderRadius: 8 }}
               onChange={(sellerId: string) => {

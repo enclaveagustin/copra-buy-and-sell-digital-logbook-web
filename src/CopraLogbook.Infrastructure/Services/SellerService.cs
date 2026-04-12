@@ -27,7 +27,10 @@ public class SellerService : ISellerService
         var query = _db.Sellers.Include(s => s.ParentSeller).AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(request.Search))
-            query = query.Where(s => s.FullName.Contains(request.Search));
+        {
+            var searchLower = request.Search.ToLower();
+            query = query.Where(s => s.FullName.ToLower().Contains(searchLower));
+        }
 
         if (!string.IsNullOrWhiteSpace(type) && Enum.TryParse<SellerType>(type, true, out var sellerType))
             query = query.Where(s => s.Type == sellerType);

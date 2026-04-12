@@ -106,6 +106,9 @@ export const creditsApi = {
   create: (data: CreateCreditRequest) => api.post<Credit>('/credits', data),
   createFinancing: (data: CreateFinancingRequest) => api.post<Credit>('/credits/financing', data),
   update: (id: string, data: UpdateCreditRequest) => api.put<Credit>(`/credits/${id}`, data),
+  delete: (id: string) => api.delete(`/credits/${id}`),
+  consolidate: (creditIds: string[], remarks?: string) =>
+    api.post<Credit>('/credits/consolidate', { creditIds, remarks }),
 };
 
 // ─── Payments ───────────────────────────────────────────
