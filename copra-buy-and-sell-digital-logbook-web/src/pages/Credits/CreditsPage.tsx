@@ -581,6 +581,44 @@ export default function CreditsPage() {
             );
           }}
         />
+
+        {/* Interest rate label based on loan span */}
+        {(() => {
+          const unpaid = filteredCredits.filter(c => c.status !== 'Paid');
+          if (unpaid.length === 0) return null;
+          const dates = unpaid.map(c => dayjs(c.dateIssued));
+          const startDate = dates.reduce((a, b) => (a.isBefore(b) ? a : b));
+          const newestDate = dates.reduce((a, b) => (a.isAfter(b) ? a : b));
+          const monthsElapsed = dayjs().diff(startDate, 'month');
+          let rateLabel: string;
+          let rateColor: string;
+          if (monthsElapsed <= 1) {
+            rateLabel = '0% — within grace period (≤ 1 month)';
+            rateColor = '#52c41a';
+          } else if (monthsElapsed <= 8) {
+            rateLabel = `10% interest applies — loan is ${monthsElapsed} month${monthsElapsed !== 1 ? 's' : ''} old`;
+            rateColor = '#faad14';
+          } else {
+            rateLabel = `20% interest applies — loan is ${monthsElapsed} months old (beyond 8 months)`;
+            rateColor = '#ff4d4f';
+          }
+          return (
+            <div style={{ marginTop: 8, padding: '8px 12px', background: '#fafafa', borderRadius: 6, border: '1px solid #f0f0f0', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                Interest period:
+              </Text>
+              <Text strong style={{ fontSize: 12 }}>
+                {startDate.format('MM/DD/YY')}
+              </Text>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                (starting loan) → {newestDate.format('MM/DD/YY')} (newest loan)
+              </Text>
+              <Tag color={rateColor} style={{ marginLeft: 4, fontWeight: 600 }}>
+                {rateLabel}
+              </Tag>
+            </div>
+          );
+        })()}
       </Card>
 
       {/* Credit Detail Modal */}
